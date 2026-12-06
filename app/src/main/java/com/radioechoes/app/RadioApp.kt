@@ -12,6 +12,7 @@ class RadioApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Store.init(this)
+        Site.init(this)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 Store.reconcileDownloads()

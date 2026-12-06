@@ -122,7 +122,21 @@ object Channels {
     val mix = Station("mix", "Surprise me", Color(0xFFE879F9), "shuffle")
     val todayStation = Station("today", "On this day", Color(0xFF2DD4BF), "calendar")
     fun decade(d: Int) = Station("d$d", "${d}s", Color(0xFF94A3B8), "clock")
-    fun siteStation(g: String) = Station("site:$g", g, palette[Math.abs(g.hashCode()) % palette.size], "radio")
+    fun siteStation(g: String): Station {
+        val icon = when (g) {
+            "Comedy", "Kids" -> "comedy"
+            "Detective" -> "detective"
+            "Drama", "Soap" -> "drama"
+            "Mystery" -> "mystery"
+            "SciFi" -> "scifi"
+            "Thriller" -> "horror"
+            "Western" -> "western"
+            "Quiz", "Variety" -> "shuffle"
+            "Historical", "WW2", "Patriotic", "News" -> "clock"
+            else -> "radio"
+        }
+        return Station("site:$g", g, palette[Math.abs(g.hashCode()) % palette.size], icon)
+    }
 
     var stations by mutableStateOf<List<Station>>(emptyList())
         private set
@@ -207,9 +221,11 @@ object Channels {
                 counts[y / 10 * 10] = (counts[y / 10 * 10] ?: 0) + 1
             }
             val dec = counts.filter { it.value >= 40 }.keys.sorted()
+            val lastKey = ctx.getSharedPreferences("channels", Context.MODE_PRIVATE).getString("last", null)
             main.post {
                 stations = list
                 decades = dec
+                if (current == null) current = list.firstOrNull { it.key == lastKey } ?: list.firstOrNull()
                 if (list.isEmpty()) status = "The channel catalog is empty. Run the build action to create it."
             }
         } catch (e: Exception) {
@@ -308,8 +324,10 @@ object Channels {
 
     // ---------- tuning ----------
 
-    fun tuneArchive(ctx: Context, st: Station) =
+    fun tuneArchive(ctx: Context, st: Station) {
+        ctx.applicationContext.getSharedPreferences("channels", Context.MODE_PRIVATE).edit().putString("last", st.key).apply()
         tune(ctx, st, archiveEps(st), "You are listening to the ${st.name} channel.")
+    }
 
     fun tuneFav(ctx: Context) {
         val eps = Store.favorites.toList()

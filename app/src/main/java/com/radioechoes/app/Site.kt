@@ -13,7 +13,11 @@ import org.jsoup.nodes.TextNode
 import org.jsoup.select.NodeTraversor
 import org.jsoup.select.NodeVisitor
 import java.io.IOException
+import android.content.Context
+import java.io.File
 import java.net.URLDecoder
+import java.security.MessageDigest
+import org.jsoup.nodes.Element
 import java.net.URLEncoder
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -54,19 +58,59 @@ object Site {
 
     // ---------- network ----------
 
-    fun getHtml(url: String, useCache: Boolean = true): String {
+    private var dir: File? = null
+
+    /** Gives the site reader a place on the phone to remember pages and audio addresses. */
+    fun init(ctx: Context) { dir = ctx.cacheDir }
+
+    private fun pageFile(url: String): File? {
+        val d = dir ?: return null
+        val h = MessageDigest.getInstance("MD5").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+        val folder = File(d, "pages")
+        folder.mkdirs()
+        return File(folder, "$h.html")
+    }
+
+    private fun diskRead(url: String, maxAgeMs: Long): String? = try {
+        val f = pageFile(url)
+        if (f != null && f.exists() && System.currentTimeMillis() - f.lastModified() < maxAgeMs) f.readText() else null
+    } catch (e: Exception) { null }
+
+    private fun diskWrite(url: String, body: String) {
+        try {
+            val f = pageFile(url) ?: return
+            f.writeText(body)
+            val all = f.parentFile?.listFiles() ?: return
+            if (all.size > 60) all.sortedBy { it.lastModified() }.take(all.size - 50).forEach { it.delete() }
+        } catch (e: Exception) { }
+    }
+
+    /**
+     * Fetches a page. Pages seen recently (default 30 minutes) open instantly from the phone, and if the website
+     * cannot be reached an older saved copy (up to a week) is used instead of an error.
+     */
+    fun getHtml(url: String, useCache: Boolean = true, ttlMinutes: Int = 30): String {
         if (useCache) {
             synchronized(cache) {
                 val hit = cache[url]
                 if (hit != null && System.currentTimeMillis() - hit.first < 5 * 60_000) return hit.second
             }
+            diskRead(url, ttlMinutes * 60_000L)?.let { return it }
         }
-        val req = Request.Builder().url(url).header("User-Agent", UA).build()
-        client.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("The website answered with error ${r.code}")
-            val body = r.body?.string() ?: throw IOException("The website sent an empty page")
-            if (useCache) synchronized(cache) { cache[url] = System.currentTimeMillis() to body }
-            return body
+        try {
+            val req = Request.Builder().url(url).header("User-Agent", UA).build()
+            client.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) throw IOException("The website answered with error ${r.code}")
+                val body = r.body?.string() ?: throw IOException("The website sent an empty page")
+                if (useCache) {
+                    synchronized(cache) { cache[url] = System.currentTimeMillis() to body }
+                    diskWrite(url, body)
+                }
+                return body
+            }
+        } catch (e: IOException) {
+            if (useCache) diskRead(url, 7L * 24 * 3600 * 1000)?.let { return it }
+            throw e
         }
     }
 
@@ -102,7 +146,7 @@ object Site {
     }
 
     suspend fun loadGenres(): List<LinkItem> = withContext(Dispatchers.IO) {
-        val found = try { parseGenres(Jsoup.parse(getHtml(GENRES), GENRES)) } catch (e: Exception) { emptyList() }
+        val found = try { parseGenres(Jsoup.parse(getHtml(GENRES, ttlMinutes = 1440), GENRES)) } catch (e: Exception) { emptyList() }
         found.ifEmpty { BUILT_IN_GENRES.map { LinkItem(it, "") } }
     }
 
@@ -110,7 +154,7 @@ object Site {
 
     /** Every series in one genre, with episode counts, in a single request. */
     suspend fun loadGenreSeries(key: String): Page = withContext(Dispatchers.IO) {
-        parseGenreSeries(getHtml(genreSeriesUrl(key)), "OTR-$key")
+        parseGenreSeries(getHtml(genreSeriesUrl(key), ttlMinutes = 1440), "OTR-$key")
     }
 
     fun parseGenreSeries(json: String, apiKey: String): Page {
@@ -204,7 +248,31 @@ object Site {
         return info
     }
 
-    fun resolveMp3(id: Int): String? = fetchPlayInfo(id)?.mp3
+    private fun mp3File(id: Int): File? {
+        val d = dir ?: return null
+        val folder = File(d, "mp3")
+        folder.mkdirs()
+        return File(folder, "$id.txt")
+    }
+
+    /** The audio address of an episode: remembered on the phone once found, so the next play starts faster. */
+    fun resolveMp3(id: Int): String? {
+        try {
+            val f = mp3File(id)
+            if (f != null && f.exists() && System.currentTimeMillis() - f.lastModified() < 30L * 24 * 3600 * 1000) {
+                f.readText().trim().ifEmpty { null }?.let { return it }
+            }
+        } catch (e: Exception) { }
+        val mp3 = fetchPlayInfo(id)?.mp3
+        if (mp3 != null) try { mp3File(id)?.writeText(mp3) } catch (e: Exception) { }
+        return mp3
+    }
+
+    /** Forget a remembered address (for example when it stopped working). */
+    fun forgetMp3(id: Int) {
+        try { mp3File(id)?.delete() } catch (e: Exception) { }
+        synchronized(playCache) { playCache.remove(id) }
+    }
 
     suspend fun randomEpisode(): Episode? = withContext(Dispatchers.IO) {
         repeat(8) {
@@ -309,12 +377,31 @@ object Site {
             }
         }, doc.body())
 
+        // Newer pages mark every episode as a row with clear parts; read those directly when present.
+        val rows = doc.select("div.reEp[data-id]")
+        val finalEpisodes = if (rows.isNotEmpty()) rows.mapNotNull { rowEpisode(it, defaultSeries) } else episodes
         val text = doc.body().text()
         val pages = Regex("""page\s+\d+\s+of\s+(\d+)""", RegexOption.IGNORE_CASE)
             .find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 1
         val total = Regex("""([\d,]+)\s+episodes?\s+matching""", RegexOption.IGNORE_CASE)
             .find(text)?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull() ?: 0
-        return Page(episodes, series.values.toList(), pages, total)
+        return Page(finalEpisodes, series.values.toList(), pages, total)
+    }
+
+    private val DATE_X = Regex("""[\dx]{4}\.[\dx]{2}\.[\dx]{2}""")
+
+    /** One episode row: title, series, date, length, size and genre, each read from its own part of the row. */
+    fun rowEpisode(r: Element, defaultSeries: String?): Episode? {
+        val id = r.attr("data-id").toIntOrNull() ?: return null
+        val seriesLink = r.selectFirst("a.reEpSeries")
+        val series = seriesLink?.let { param(it.attr("href"), "series") ?: it.text().trim() } ?: defaultSeries.orEmpty()
+        val title = cleanTitle(r.selectFirst(".reEpTitle")?.text().orEmpty().trim(), series).ifBlank { "Episode $id" }
+        val date = r.selectFirst("span[title=\"Original broadcast date\"]")?.text()?.trim().orEmpty()
+            .ifEmpty { DATE_X.find(r.attr("data-name"))?.value.orEmpty() }
+        val length = r.selectFirst("span[title=\"Length\"]")?.text()?.trim().orEmpty()
+        val size = r.selectFirst("span[title=\"File size\"]")?.text()?.trim().orEmpty()
+        val genre = r.selectFirst(".reEpMeta a[href*=\"page=genre\"]")?.text()?.trim().orEmpty()
+        return Episode(id, title, series, date, length, size, genre)
     }
 
     private fun buildEpisode(id: Int, raw: String, series: String?): Episode? {

@@ -83,7 +83,7 @@ fun ChannelsScreen() {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.26f), Color.Transparent), endY = 1400f))
+            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.12f), Color.Transparent), endY = 1400f))
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { drag = 0f },

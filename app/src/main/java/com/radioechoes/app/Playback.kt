@@ -70,6 +70,7 @@ object Playback {
             applyItem(mediaItem)
             controller?.let { refreshQueue(it) }
             controller?.let { c2 -> if (channelMode && c2.mediaItemCount - c2.currentMediaItemIndex < 6) onChannelNeedsMore?.invoke() }
+            prefetchNext()
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && sleepAtEnd) {
                 sleepAtEnd = false
                 controller?.pause()
@@ -93,12 +94,25 @@ object Playback {
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            current?.let { if (it.id > 0) Site.forgetMp3(it.id) }
             if (tryNextSource()) return
             message = "Can't play this one right now (" + (error.cause?.message ?: error.errorCodeName) + ")"
         }
     }
 
     private val tried = HashMap<Int, Int>()
+    private val bg = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    /** Looks up the next episode's audio address ahead of time so it starts without a pause. */
+    private fun prefetchNext() {
+        val c = controller ?: return
+        val i = c.currentMediaItemIndex + 1
+        if (i >= c.mediaItemCount) return
+        val uri = c.getMediaItemAt(i).localConfiguration?.uri ?: return
+        if (uri.scheme != "re") return
+        val id = uri.lastPathSegment?.toIntOrNull() ?: return
+        bg.execute { try { Site.resolveMp3(id) } catch (e: Exception) { } }
+    }
 
     /** If this episode is also available from another source, switch to it at the same position. */
     private fun tryNextSource(): Boolean {

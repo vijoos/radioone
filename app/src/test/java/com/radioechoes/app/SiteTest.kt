@@ -67,6 +67,26 @@ class SiteTest {
     }
 
     @Test
+    fun onThisDay_readsTitleSeriesDateAndLengthFromEachRow() {
+        val p = Site.parsePage(doc("onthisday_dec5.html"), null, false)
+        assertEquals(263, p.episodes.size)
+        val e = p.episodes[0]
+        assertEquals(82928, e.id)
+        assertEquals("Tarzan Of The Apes - Episode 61 - The Mutineers Return", e.title)
+        assertEquals("Tarzan", e.series)
+        assertEquals("1932.12.05", e.date)
+        assertEquals("00:11:49", e.duration)
+        assertTrue(p.episodes.none { it.title.contains(" MB") })
+        assertTrue(p.episodes.all { it.date.endsWith(".12.05") })
+    }
+
+    @Test
+    fun shortDescriptions_areReadable() {
+        val e = Episode(1, "The Hungry Dead", "Inner Sanctum", "1948.03.02", "00:29:30", "6 MB")
+        assertEquals("Inner Sanctum · 2 Mar 1948 · 30 min", e.subtitle())
+    }
+
+    @Test
     fun queryParameters_areDecoded() {
         assertEquals("Ah! Happy Days", Site.param("/?page=series&series=Ah%21+Happy+Days", "series"))
         assertEquals("series", Site.param("/?page=series&series=X", "page"))

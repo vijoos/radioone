@@ -24,9 +24,18 @@ data class Episode(
     }
 
     fun subtitle(withSeries: Boolean = true): String =
-        listOf(if (withSeries) series else "", date, duration, size)
+        listOf(if (withSeries) series else "", fmtAired(date), shortLength())
             .filter { it.isNotBlank() }
             .joinToString(" · ")
+
+    fun shortLength(): String {
+        val s = sec()
+        return when {
+            s <= 0 -> duration
+            s < 3600 -> "${(s + 30) / 60} min"
+            else -> "${s / 3600} h ${(s % 3600 + 30) / 60} min"
+        }
+    }
 }
 
 data class SeriesItem(val name: String, val count: String = "")

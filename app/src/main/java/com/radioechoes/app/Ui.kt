@@ -102,6 +102,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import android.content.Context
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -721,9 +723,10 @@ fun PageBody(page: Page, showFilter: Boolean) {
 @Composable
 fun HomeScreen() {
     val ctx = LocalContext.current
+    val app = ctx.applicationContext
     val scope = rememberCoroutineScope()
-    val recent by rememberLoad("home-recent") { Site.loadPage(Site.RECENT, null, false) }
     val today by rememberLoad("home-today") { Site.loadPage(Site.onThisDayUrl(), null, false) }
+    LaunchedEffect(Unit) { Channels.ensureLoaded(app) }
 
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "title") {
@@ -735,42 +738,63 @@ fun HomeScreen() {
                 IconButton(onClick = { Nav.push(Screen.Settings) }) { Icon(Icons.Filled.Settings, "Settings") }
             }
         }
-        item(key = "actions") {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        scope.launch {
-                            Toast.makeText(ctx, "Tuning the dial…", Toast.LENGTH_SHORT).show()
-                            val ep = try { Site.randomEpisode() } catch (e: Exception) { null }
-                            if (ep != null) Playback.play(listOf(ep), 0)
-                            else Toast.makeText(ctx, "Couldn't tune anything in. Try again!", Toast.LENGTH_SHORT).show()
-                        }
+        item(key = "radio") { HomeRadioCard(app) }
+        item(key = "spin") {
+            OutlinedButton(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                onClick = {
+                    scope.launch {
+                        Toast.makeText(ctx, "Tuning the dial…", Toast.LENGTH_SHORT).show()
+                        val ep = try { Site.randomEpisode() } catch (e: Exception) { null }
+                        if (ep != null) Playback.play(listOf(ep), 0)
+                        else Toast.makeText(ctx, "Couldn't tune anything in. Try again!", Toast.LENGTH_SHORT).show()
                     }
-                ) {
-                    Icon(Icons.Filled.Casino, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Spin the Dial – play something random")
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { Nav.push(Screen.OnThisDay) }) { Text("On this day") }
-                    OutlinedButton(onClick = { Nav.push(Screen.Collections) }) { Text("Collections") }
-                    OutlinedButton(onClick = { Nav.push(Screen.Recent) }) { Text("Recent") }
-                }
+            ) {
+                Icon(Icons.Filled.Casino, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Spin the Dial: play something random")
             }
         }
 
-        val cont = Store.history.filter { Store.position(it.id) > 30_000 }.take(5)
+        val cont = Store.history.filter { Store.position(it.id) > 30_000 }.take(3)
         if (cont.isNotEmpty()) {
             item(key = "h-title") { SectionTitle("Continue listening") }
             itemsIndexed(cont, key = { _, e -> "h" + e.id }) { i, e -> EpisodeRow(e, cont, i) }
         }
 
         item(key = "today-title") { SectionTitle("On this day in radio", "See all") { Nav.push(Screen.OnThisDay) } }
-        previewSection("t", today, 6)
+        previewSection("t", today, 4)
+    }
+}
 
-        item(key = "recent-title") { SectionTitle("Recent additions", "See all") { Nav.push(Screen.Recent) } }
-        previewSection("r", recent, 8)
+/** The front door: your last channel with one button to tune in. */
+@Composable
+fun HomeRadioCard(app: Context) {
+    val st = Channels.current
+    val playing = Playback.channelMode && Playback.isPlaying
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painterResource(iconRes(app, st?.icon ?: "radio")), contentDescription = null,
+                tint = st?.color ?: MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp)
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("ON YOUR RADIO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text(st?.name ?: "Channels", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text(if (playing) "Playing now" else "Always on, joined mid-show", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+            Button(onClick = { Channels.play(app) }, enabled = st != null) {
+                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null)
+                Spacer(Modifier.width(4.dp))
+                Text(if (playing) "Pause" else "Tune in")
+            }
+        }
     }
 }
 
