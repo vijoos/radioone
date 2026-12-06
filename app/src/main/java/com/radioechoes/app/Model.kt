@@ -1,0 +1,42 @@
+package com.radioechoes.app
+
+data class Episode(
+    val id: Int,
+    val title: String,
+    val series: String = "",
+    val date: String = "",
+    val duration: String = "",
+    val size: String = "",
+    val genre: String = "",
+    val url: String = "",
+    /** Other places this same episode can be played from; tried in order if the first one fails. */
+    val alts: List<String> = emptyList()
+) {
+    /**
+     * The same show on the same broadcast date (or with the same title when the date is not fully known)
+     * is the same episode, whichever website it came from.
+     */
+    fun matchKey(): String {
+        fun norm(s: String) = s.lowercase().replace("theatre", "theater")
+            .replace(Regex("^the "), "").replace(Regex("[^a-z0-9]+"), "")
+        val fullDate = Regex("^\\d{4}\\.\\d{2}\\.\\d{2}$").matches(date)
+        return norm(series) + "|" + (if (fullDate) date else norm(title))
+    }
+
+    fun subtitle(withSeries: Boolean = true): String =
+        listOf(if (withSeries) series else "", date, duration, size)
+            .filter { it.isNotBlank() }
+            .joinToString(" · ")
+}
+
+data class SeriesItem(val name: String, val count: String = "")
+
+data class LinkItem(val key: String, val label: String)
+
+data class Page(val episodes: List<Episode>, val series: List<SeriesItem>, val pages: Int = 1, val total: Int = 0)
+
+data class DownloadEntry(val ep: Episode, val dmId: Long, val path: String, val done: Boolean = false)
+
+data class PlayInfo(val ep: Episode, val mp3: String)
+
+data class Playlist(val name: String, val eps: List<Episode>)
