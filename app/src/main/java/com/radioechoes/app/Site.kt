@@ -17,7 +17,6 @@ import android.content.Context
 import java.io.File
 import java.net.URLDecoder
 import java.security.MessageDigest
-import org.jsoup.nodes.Element
 import java.net.URLEncoder
 import org.json.JSONObject
 import java.text.SimpleDateFormat
