@@ -1,5 +1,7 @@
 package com.radioechoes.app
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -111,6 +113,8 @@ class Sched(val eps: List<Episode>) {
     }
 }
 
+class SeriesCfg(val name: String, val also: List<String>, val re: String?)
+
 object Channels {
     const val EPOCH = 1_700_000_000L
     private val BG = 0xFF0E0F11.toInt()
@@ -149,6 +153,12 @@ object Channels {
     var building by mutableStateOf<String?>(null)
 
     private val byKey = HashMap<String, List<Episode>>()
+    private val archiveOnly = HashMap<String, List<Episode>>()
+    private val seriesCfg = HashMap<String, List<SeriesCfg>>()
+    private var builtTag = "0"
+    private var merging = false
+    private var mergeJob: Job? = null
+    var mergeStatus by mutableStateOf<String?>(null)
     private var all: List<Episode> = emptyList()
     private var sched: Sched? = null
     private var next = 0
@@ -170,6 +180,7 @@ object Channels {
         loaded = true
         initTts(ctx.applicationContext)
         withContext(Dispatchers.IO) { readCatalog(ctx.applicationContext) }
+        startMerge(ctx.applicationContext)
         refreshRemote(ctx.applicationContext)
         siteGenres = Site.loadGenres()
     }
@@ -197,6 +208,7 @@ object Channels {
     private fun readCatalog(ctx: Context) {
         try {
             val js = JSONObject(catalogText(ctx))
+            builtTag = js.optString("built", "0").filter { it.isLetterOrDigit() }
             val meta = js.optJSONArray("meta")
             val chs = js.getJSONObject("channels")
             val list = ArrayList<Station>()
@@ -209,6 +221,19 @@ object Channels {
                     val eps = ArrayList<Episode>()
                     for (k in 0 until a.length()) eps.add(fromCatalog(a.getJSONObject(k), m.getString("name")))
                     if (eps.isEmpty()) continue
+                    archiveOnly[key] = eps
+                    val sa = m.optJSONArray("series")
+                    if (sa != null) {
+                        seriesCfg[key] = (0 until sa.length()).map { j ->
+                            val o = sa.getJSONObject(j)
+                            val al = o.optJSONArray("also")
+                            SeriesCfg(
+                                o.getString("name"),
+                                if (al == null) emptyList() else (0 until al.length()).map { al.getString(it) },
+                                o.optString("re", "").ifEmpty { null }
+                            )
+                        }
+                    }
                     list.add(Station(key, m.getString("name"), Color(android.graphics.Color.parseColor(m.getString("color"))), m.optString("icon", "radio")))
                     byKey[key] = eps
                     everything.addAll(eps)
@@ -250,6 +275,80 @@ object Channels {
         }.start()
     }
 
+    // ---------- adding RadioEchoes to the main channels ----------
+
+    /** "both" (Archive first, RadioEchoes fills gaps), "archive" (Archive only) or "site" (RadioEchoes first). */
+    fun sourceMode(ctx: Context): String =
+        ctx.applicationContext.getSharedPreferences("channels", Context.MODE_PRIVATE).getString("sources", "both") ?: "both"
+
+    fun setSourceMode(ctx: Context, mode: String) {
+        val app = ctx.applicationContext
+        app.getSharedPreferences("channels", Context.MODE_PRIVATE).edit().putString("sources", mode).apply()
+        mergeJob?.cancel()
+        merging = false
+        for ((k, v) in archiveOnly) byKey[k] = v
+        all = byKey.values.flatten()
+        mergeStatus = null
+        startMerge(app)
+    }
+
+    private fun mergedFile(ctx: Context, key: String, mode: String) = File(ctx.filesDir, "merged_${key}_${mode}_$builtTag.json")
+
+    private fun loadMerged(ctx: Context, key: String, mode: String): List<Episode>? = try {
+        val f = mergedFile(ctx, key, mode)
+        if (f.exists() && System.currentTimeMillis() - f.lastModified() < 7L * 24 * 3600 * 1000) readEps(f.readText()).ifEmpty { null } else null
+    } catch (e: Exception) { null }
+
+    private fun writeMerged(ctx: Context, key: String, mode: String, eps: List<Episode>) {
+        try { mergedFile(ctx, key, mode).writeText(writeEps(eps)) } catch (e: Exception) { }
+    }
+
+    /** In the background: for each channel, find its shows on RadioEchoes and combine them with the Archive ones. */
+    private fun startMerge(ctx: Context) {
+        val mode = sourceMode(ctx)
+        if (merging || mode == "archive") return
+        merging = true
+        mergeJob = scope.launch {
+            try {
+                var index: List<SeriesItem>? = null
+                var fetched = 0
+                val keys = archiveOnly.keys.toList()
+                for (key in keys) {
+                    val cached = withContext(Dispatchers.IO) { loadMerged(ctx, key, mode) }
+                    if (cached != null) {
+                        byKey[key] = cached
+                        all = byKey.values.flatten()
+                        continue
+                    }
+                    mergeStatus = "Adding RadioEchoes episodes…"
+                    val idx = index ?: SiteMerge.siteIndex().also { index = it }
+                    val site = ArrayList<Episode>()
+                    for (cfg in seriesCfg[key].orEmpty()) {
+                        val name = SiteMerge.pickSeries(idx, listOfNotNull(cfg.re) + cfg.name + cfg.also) ?: continue
+                        try {
+                            site.addAll(SiteMerge.siteSeriesEpisodes(name, cfg.name))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) { }
+                    }
+                    val merged = SiteMerge.merge(archiveOnly[key].orEmpty(), site, mode == "site")
+                    withContext(Dispatchers.IO) { writeMerged(ctx, key, mode, merged) }
+                    byKey[key] = merged
+                    all = byKey.values.flatten()
+                    fetched++
+                    mergeStatus = "Adding RadioEchoes episodes… $fetched/${keys.size}"
+                }
+                mergeStatus = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                mergeStatus = "RadioEchoes episodes could not be added: ${e.message}"
+            } finally {
+                merging = false
+            }
+        }
+    }
+
     // ---------- station sources ----------
 
     fun archiveEps(st: Station): List<Episode> = byKey[st.key].orEmpty()
@@ -283,20 +382,13 @@ object Channels {
 
     private fun writeEps(l: List<Episode>): String {
         val a = JSONArray()
-        l.forEach {
-            a.put(JSONObject().put("id", it.id).put("t", it.title).put("s", it.series).put("d", it.date)
-                .put("u", it.duration).put("z", it.size).put("g", it.genre).put("l", it.url))
-        }
+        l.forEach { a.put(Backup.episodeJson(it)) }
         return a.toString()
     }
 
     private fun readEps(t: String): List<Episode> {
         val a = JSONArray(t)
-        return (0 until a.length()).map {
-            val o = a.getJSONObject(it)
-            Episode(o.getInt("id"), o.optString("t"), o.optString("s"), o.optString("d"),
-                o.optString("u"), o.optString("z"), o.optString("g"), o.optString("l"))
-        }
+        return (0 until a.length()).map { Backup.episodeFrom(a.getJSONObject(it)) }
     }
 
     /** Builds a station from one genre of radioechoes.com: a stable handful of series, cached for a week. */

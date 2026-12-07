@@ -1,5 +1,7 @@
 package com.radioechoes.app
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -108,6 +110,7 @@ fun ChannelsScreen() {
                 )
             }
             Spacer(Modifier.height(12.dp))
+            Channels.mergeStatus?.let { Text(it, fontSize = 12.sp, color = muted, modifier = Modifier.padding(bottom = 8.dp)) }
 
             val virt = cur != null && cur.key != "fav" && stations.none { it.key == cur.key }
             val tiles = stations + Channels.saved + Channels.more
@@ -388,5 +391,33 @@ private fun StationRow(st: Station, desc: String, onClick: () -> Unit) {
             Text(st.name, fontFamily = Limelight, fontSize = 15.sp)
             Text(desc, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+@Composable
+fun ChannelSourcesSection() {
+    val ctx = LocalContext.current
+    var mode by remember { mutableStateOf(Channels.sourceMode(ctx)) }
+    val options = listOf(
+        "both" to "Internet Archive and RadioEchoes",
+        "archive" to "Internet Archive only",
+        "site" to "RadioEchoes first"
+    )
+    Column(Modifier.padding(horizontal = 8.dp)) {
+        options.forEach { (k, label) ->
+            Row(
+                Modifier.fillMaxWidth().clickable { mode = k; Channels.setSourceMode(ctx, k) }.padding(horizontal = 8.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = mode == k, onClick = { mode = k; Channels.setSourceMode(ctx, k) })
+                Text(label)
+            }
+        }
+        Text(
+            "The main channels use the first source and switch to the other if an episode will not play. Changing this rebuilds the channels in the background.",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 13.sp
+        )
     }
 }

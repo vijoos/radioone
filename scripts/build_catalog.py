@@ -207,6 +207,11 @@ def station_breaks():
     return out
 
 
+def series_meta(e):
+    name, queries, names = entry(e)
+    return {"name": name, "also": names[1:], "re": (e.get("re") if isinstance(e, dict) else None)}
+
+
 def candidates(configured):
     qs = urllib.parse.urlencode([("q", "collection:oldtimeradio"), ("fl[]", "identifier"), ("fl[]", "title"),
                                  ("fl[]", "downloads"), ("sort[]", "downloads desc"), ("rows", 100), ("output", "json")])
@@ -302,7 +307,8 @@ def main():
     tail += ["", "## Popular items in the collection not on any channel yet", ""]
     tail += ["- " + x for x in candidates(configured)]
     out = {"built": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-           "meta": [{"key": k, "name": v["name"], "color": v["color"], "icon": v.get("icon", "radio")} for k, v in cfg.items()],
+           "meta": [{"key": k, "name": v["name"], "color": v["color"], "icon": v.get("icon", "radio"),
+                     "series": [series_meta(e) for e in v["series"]]} for k, v in cfg.items()],
            "breaks": breaks, "channels": catalog}
     os.makedirs("app/src/main/assets", exist_ok=True)
     for p in ("app/src/main/assets/catalog.json", "catalog.json"):

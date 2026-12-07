@@ -113,9 +113,9 @@ object Site {
         }
     }
 
-    suspend fun loadPage(url: String, defaultSeries: String?, seriesAreItems: Boolean): Page =
+    suspend fun loadPage(url: String, defaultSeries: String?, seriesAreItems: Boolean, ttlMinutes: Int = 30): Page =
         withContext(Dispatchers.IO) {
-            val doc = Jsoup.parse(getHtml(url), url)
+            val doc = Jsoup.parse(getHtml(url, ttlMinutes = ttlMinutes), url)
             parsePage(doc, defaultSeries, seriesAreItems)
         }
 

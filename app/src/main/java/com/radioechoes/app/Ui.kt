@@ -1186,6 +1186,8 @@ fun SettingsScreen() {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        SectionTitle("Channel sources")
+        ChannelSourcesSection()
         SectionTitle("Back up your library")
         BackupSection()
         SectionTitle("About")
