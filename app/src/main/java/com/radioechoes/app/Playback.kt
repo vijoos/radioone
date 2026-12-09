@@ -1,5 +1,6 @@
 package com.radioechoes.app
 
+import android.net.Uri
 import android.content.ComponentName
 import android.content.Context
 import androidx.compose.runtime.getValue
@@ -54,6 +55,7 @@ object Playback {
     var channelMode by mutableStateOf(false)
         private set
     var artFor: ((Episode) -> ByteArray?)? = null
+    var defaultArt: ((Episode) -> Uri?)? = null
     var onChannelNeedsMore: (() -> Unit)? = null
 
     var sleepEndAt by mutableLongStateOf(0L)
@@ -203,7 +205,13 @@ object Playback {
             .setTitle(title)
             .setArtist(series.ifBlank { "RadioEchoes" })
             .setAlbumTitle(date)
-        artFor?.invoke(this)?.let { md.setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER) }
+        if (art.isNotBlank()) {
+            md.setArtworkUri(Uri.parse(art))
+        } else {
+            val bytes = artFor?.invoke(this)
+            if (bytes != null) md.setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+            else defaultArt?.invoke(this)?.let { md.setArtworkUri(it) }
+        }
         return MediaItem.Builder()
             .setMediaId(id.toString())
             .setUri(if (url.isNotBlank()) url else "re://episode/$id")

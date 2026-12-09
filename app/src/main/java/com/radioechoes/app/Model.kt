@@ -10,7 +10,9 @@ data class Episode(
     val genre: String = "",
     val url: String = "",
     /** Other places this same episode can be played from; tried in order if the first one fails. */
-    val alts: List<String> = emptyList()
+    val alts: List<String> = emptyList(),
+    /** An image address (from the Internet Archive) when the show has a real cover; otherwise the genre artwork is used. */
+    val art: String = ""
 ) {
     /**
      * The same show on the same broadcast date (or with the same title when the date is not fully known)

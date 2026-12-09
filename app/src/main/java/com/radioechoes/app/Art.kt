@@ -1,0 +1,199 @@
+package com.radioechoes.app
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.core.content.ContextCompat
+import coil.compose.SubcomposeAsyncImage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+
+/** One piece of default artwork for each of the website's 21 genres, drawn by the app (no image files). */
+object Art {
+    val KEYS = listOf(
+        "Adventure", "Comedy", "Detective", "Drama", "Espanol", "Historical", "Kids", "Miscellaneous", "Mystery", "News",
+        "Patriotic", "Quiz", "Religion", "SciFi", "Soap", "Sports", "Talk", "Thriller", "Variety", "Western", "WW2"
+    )
+
+    /** Turns any genre wording (including the channel names) into one of the 21 genre keys. */
+    fun key(genre: String): String {
+        val g = genre.substringBefore(',').trim().lowercase().replace(Regex("[^a-z0-9]"), "")
+        return when {
+            g.isEmpty() -> "Miscellaneous"
+            g == "scifi" || g == "sciencefiction" -> "SciFi"
+            g == "horror" || g == "thriller" || g == "thrillers" -> "Thriller"
+            g == "police" || g == "detectives" -> "Detective"
+            g == "ww2" || g == "wwii" -> "WW2"
+            g == "espanol" || g == "espaol" || g == "spanish" -> "Espanol"
+            else -> KEYS.firstOrNull { it.lowercase() == g }
+                ?: KEYS.firstOrNull { g.length >= 4 && it.lowercase().take(5) == g.take(5) }
+                ?: "Miscellaneous"
+        }
+    }
+
+    fun icon(key: String): String = when (key) {
+        "Adventure" -> "compass"
+        "Comedy" -> "comedy"
+        "Detective" -> "detective"
+        "Drama" -> "drama"
+        "Espanol" -> "chat"
+        "Historical" -> "scroll"
+        "Kids" -> "balloon"
+        "Mystery" -> "mystery"
+        "News" -> "news"
+        "Patriotic" -> "star"
+        "Quiz" -> "bulb"
+        "Religion" -> "book"
+        "SciFi" -> "scifi"
+        "Soap" -> "heart_o"
+        "Sports" -> "ball"
+        "Talk" -> "mic"
+        "Thriller" -> "horror"
+        "Variety" -> "shuffle"
+        "Western" -> "western"
+        "WW2" -> "plane"
+        else -> "radio"
+    }
+
+    fun colors(key: String): Pair<Color, Color> = when (key) {
+        "Adventure" -> Color(0xFF2F6B3D) to Color(0xFF173A22)
+        "Comedy" -> Color(0xFFC48A1A) to Color(0xFF7A4E0C)
+        "Detective" -> Color(0xFF2F4A7A) to Color(0xFF16233F)
+        "Drama" -> Color(0xFF8A2F3F) to Color(0xFF4A1620)
+        "Espanol" -> Color(0xFFB5452A) to Color(0xFF6E2414)
+        "Historical" -> Color(0xFF7A6335) to Color(0xFF3F3219)
+        "Kids" -> Color(0xFF2A9DA8) to Color(0xFF146068)
+        "Mystery" -> Color(0xFF6A4FA3) to Color(0xFF352457)
+        "News" -> Color(0xFF4A6275) to Color(0xFF26343F)
+        "Patriotic" -> Color(0xFF2B3F8F) to Color(0xFF141F4F)
+        "Quiz" -> Color(0xFFA3407F) to Color(0xFF541E41)
+        "Religion" -> Color(0xFF9A7B3A) to Color(0xFF52401A)
+        "SciFi" -> Color(0xFF1F7FA8) to Color(0xFF0E3E57)
+        "Soap" -> Color(0xFFC25A7A) to Color(0xFF682A3D)
+        "Sports" -> Color(0xFF5E8A2A) to Color(0xFF30470F)
+        "Talk" -> Color(0xFF8A5A3A) to Color(0xFF472D1B)
+        "Thriller" -> Color(0xFF9A2F2A) to Color(0xFF4C1210)
+        "Variety" -> Color(0xFFD2603A) to Color(0xFF7A301A)
+        "Western" -> Color(0xFFB5702F) to Color(0xFF6A3C12)
+        "WW2" -> Color(0xFF5E6B3A) to Color(0xFF2F361C)
+        else -> Color(0xFF5E6B73) to Color(0xFF30383D)
+    }
+
+    /** The genre of an episode; if it does not say, look the show up in the website's series list. */
+    fun genreOf(ep: Episode): String = key(ep.genre.ifBlank { SeriesDirectory.genreOf(ep.series).orEmpty() })
+
+    /** A small picture file for the lock screen and notification, made once per genre. */
+    fun fileUri(ctx: Context, key: String): Uri? = try {
+        val folder = File(ctx.cacheDir, "art")
+        folder.mkdirs()
+        val f = File(folder, "genre_$key.png")
+        if (!f.exists()) {
+            val sz = 320
+            val (c1, c2) = colors(key)
+            val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
+            val cv = Canvas(bmp)
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            p.shader = LinearGradient(0f, 0f, sz.toFloat(), sz.toFloat(), c1.toArgb(), c2.toArgb(), Shader.TileMode.CLAMP)
+            cv.drawRect(0f, 0f, sz.toFloat(), sz.toFloat(), p)
+            ContextCompat.getDrawable(ctx, iconRes(ctx, icon(key)))?.mutate()?.let { d ->
+                d.setTint(0xE6FFFFFF.toInt())
+                d.setBounds(80, 80, 240, 240)
+                d.draw(cv)
+            }
+            f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        Uri.fromFile(f)
+    } catch (e: Exception) {
+        null
+    }
+}
+
+/** The default artwork for a genre: a colour gradient with the genre's icon. */
+@Composable
+fun GenreArt(genre: String, modifier: Modifier = Modifier, iconFraction: Float = 0.5f) {
+    val key = Art.key(genre)
+    val (c1, c2) = Art.colors(key)
+    val ctx = LocalContext.current
+    Box(modifier.background(Brush.linearGradient(listOf(c1, c2))), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize(0.84f).clip(CircleShape).background(Color.White.copy(alpha = 0.10f)))
+        Icon(
+            painterResource(iconRes(ctx, Art.icon(key))), contentDescription = null,
+            tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.fillMaxSize(iconFraction)
+        )
+    }
+}
+
+/** The show's real cover from the Internet Archive when it has one, otherwise the genre artwork. */
+@Composable
+fun EpisodeArt(ep: Episode, modifier: Modifier = Modifier) {
+    val genre = Art.genreOf(ep)
+    if (ep.art.isBlank()) {
+        GenreArt(genre, modifier)
+        return
+    }
+    SubcomposeAsyncImage(
+        model = ep.art,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier,
+        loading = { GenreArt(genre, Modifier.fillMaxSize()) },
+        error = { GenreArt(genre, Modifier.fillMaxSize()) }
+    )
+}
+
+class SeriesEntry(val name: String, val count: Int, val genres: List<String>)
+
+/** Every series on the website with its genre(s) and episode count, from the 21 genre lists (saved for a day). */
+object SeriesDirectory {
+    private val lock = Mutex()
+    private var list: List<SeriesEntry>? = null
+    private val byNorm = HashMap<String, SeriesEntry>()
+
+    fun genreOf(series: String): String? = byNorm[SiteMerge.norm(series)]?.genres?.firstOrNull()
+
+    suspend fun load(): List<SeriesEntry> = lock.withLock {
+        list?.let { return@withLock it }
+        val genres = LinkedHashMap<String, MutableList<String>>()
+        val counts = HashMap<String, Int>()
+        for (g in Site.loadGenres()) {
+            try {
+                for (s in Site.loadGenreSeries(g.key).series) {
+                    genres.getOrPut(s.name) { ArrayList() }.add(g.key)
+                    val c = s.count.replace(",", "").toIntOrNull() ?: 0
+                    if (c > (counts[s.name] ?: 0)) counts[s.name] = c
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) { }
+            delay(60)
+        }
+        val out = genres.map { (n, gs) -> SeriesEntry(n, counts[n] ?: 0, gs) }.sortedBy { it.name.lowercase() }
+        if (out.isNotEmpty()) {
+            list = out
+            out.forEach { byNorm[SiteMerge.norm(it.name)] = it }
+        }
+        out
+    }
+}

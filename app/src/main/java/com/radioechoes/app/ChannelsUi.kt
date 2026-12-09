@@ -109,7 +109,7 @@ fun ChannelsScreen() {
                     color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(6.dp))
             Channels.mergeStatus?.let { Text(it, fontSize = 12.sp, color = muted, modifier = Modifier.padding(bottom = 8.dp)) }
 
             val virt = cur != null && cur.key != "fav" && stations.none { it.key == cur.key }
@@ -134,7 +134,7 @@ fun ChannelsScreen() {
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(10.dp))
 
             val ep = Playback.current
             val building = Channels.building
@@ -145,35 +145,41 @@ fun ChannelsScreen() {
                     .clip(shape)
                     .background(MaterialTheme.colorScheme.surface)
                     .border(1.dp, accent.copy(alpha = 0.35f), shape)
-                    .padding(22.dp)
+                    .padding(14.dp)
             ) {
                 val label = when {
                     building != null -> "BUILDING " + building.uppercase()
                     here -> "NOW PLAYING · " + (sel?.name ?: "").uppercase()
                     else -> "TAP PLAY TO TUNE IN"
                 }
-                Text(label, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Spacer(Modifier.height(12.dp))
-                val title = if (here && ep != null) ep.series.ifBlank { sel?.name.orEmpty() } else (sel?.name ?: "Channels")
-                Text(
-                    title, fontFamily = Limelight, fontSize = 38.sp, lineHeight = 42.sp, color = onSurface,
-                    style = TextStyle(shadow = Shadow(color = accent.copy(alpha = 0.6f), blurRadius = 28f))
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    if (here && ep != null) ep.title else Channels.status.orEmpty(),
-                    fontSize = 20.sp, color = onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis
-                )
-                val aired = if (here && ep != null) fmtAired(ep.date) else ""
-                if (aired.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("Aired $aired", fontSize = 13.sp, color = muted)
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        Text(label, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Spacer(Modifier.height(4.dp))
+                        val title = if (here && ep != null) ep.series.ifBlank { sel?.name.orEmpty() } else (sel?.name ?: "Channels")
+                        Text(
+                            title, fontFamily = Limelight, fontSize = 24.sp, lineHeight = 27.sp, color = onSurface,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(shadow = Shadow(color = accent.copy(alpha = 0.5f), blurRadius = 20f))
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (here && ep != null) ep.title else Channels.status.orEmpty(),
+                            fontSize = 15.sp, color = onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis
+                        )
+                        val aired = if (here && ep != null) fmtAired(ep.date) else ""
+                        if (aired.isNotEmpty()) Text("Aired $aired", fontSize = 12.sp, color = muted)
+                    }
+                    if (here && ep != null) {
+                        Spacer(Modifier.width(10.dp))
+                        EpisodeArt(ep, Modifier.size(76.dp).clip(RoundedCornerShape(12.dp)))
+                    }
                 }
                 if (building != null) {
                     Spacer(Modifier.height(12.dp))
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = accent)
                 }
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(10.dp))
 
                 val dur = if (here) Playback.durationMs else 0L
                 val pos = if (here) Playback.positionMs else 0L
@@ -188,7 +194,7 @@ fun ChannelsScreen() {
                     Spacer(Modifier.weight(1f))
                     Text(if (dur > 0) fmt(dur) else "", fontSize = 12.sp, color = muted)
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(8.dp))
 
                 Row(
                     Modifier.fillMaxWidth(),
@@ -198,7 +204,7 @@ fun ChannelsScreen() {
                     ChSkip("−15") { Playback.skip(-15000) }
                     Box(
                         Modifier
-                            .size(84.dp)
+                            .size(64.dp)
                             .shadow(14.dp, CircleShape, ambientColor = accent, spotColor = accent)
                             .clip(CircleShape)
                             .background(accent)
@@ -207,12 +213,12 @@ fun ChannelsScreen() {
                     ) {
                         Icon(
                             if (here && Playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = "Play or pause", tint = Ink, modifier = Modifier.size(40.dp)
+                            contentDescription = "Play or pause", tint = Ink, modifier = Modifier.size(32.dp)
                         )
                     }
                     ChSkip("+15") { Playback.skip(15000) }
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(10.dp))
 
                 val opts = intArrayOf(0, 15, 30, 60, -1)
                 val sleepLabel = when (val m = opts[sleepI]) { 0 -> ""; -1 -> "end"; else -> "${m}m" }
@@ -233,7 +239,7 @@ fun ChannelsScreen() {
             val nx = Playback.queue.getOrNull(Playback.queueIndex + 1)
             if (here && nx != null) {
                 val mins = ((Playback.durationMs - Playback.positionMs) / 60000).coerceAtLeast(0)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("UP NEXT", color = muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Spacer(Modifier.weight(1f))
@@ -251,7 +257,7 @@ private fun ChTile(st: Station, on: Boolean, modifier: Modifier, onClick: () -> 
     val shape = RoundedCornerShape(16.dp)
     Box(
         modifier
-            .height(50.dp)
+            .height(44.dp)
             .then(if (on) Modifier.shadow(10.dp, shape, ambientColor = st.color, spotColor = st.color) else Modifier)
             .clip(shape)
             .background(if (on) st.color else MaterialTheme.colorScheme.surface)
@@ -270,7 +276,7 @@ private fun ChTile(st: Station, on: Boolean, modifier: Modifier, onClick: () -> 
 private fun ChSkip(label: String, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(60.dp)
+            .size(46.dp)
             .clip(CircleShape)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
             .clickable(onClick = onClick),
@@ -282,7 +288,7 @@ private fun ChSkip(label: String, onClick: () -> Unit) {
 private fun ChChip(res: Int, desc: String, tint: Color, label: String, modifier: Modifier, onClick: () -> Unit) {
     Row(
         modifier
-            .height(48.dp)
+            .height(40.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick),

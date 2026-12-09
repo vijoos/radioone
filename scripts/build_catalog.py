@@ -138,6 +138,10 @@ def find(queries, names):
 def episodes(ident):
     md = fetch("https://archive.org/metadata/" + ident) or {}
     has_desc = bool(str((md.get("metadata") or {}).get("description", "")).strip())
+    imgs = [f for f in md.get("files", []) if f.get("source") == "original"
+            and str(f.get("format", "")).upper() in ("JPEG", "PNG", "GIF") and not str(f.get("name", "")).startswith("__ia_")]
+    imgs.sort(key=lambda f: 0 if re.search(r"cover|front|folder|art|poster", f.get("name", ""), re.I) else 1)
+    art = ident + "/" + urllib.parse.quote(imgs[0]["name"]) if imgs else ""
     out, skipped = {}, 0
     for f in md.get("files", []):
         n = f.get("name", "")
@@ -151,7 +155,7 @@ def episodes(ident):
         if stem in out and f.get("source") != "original":
             continue
         out[stem] = {"stem": stem, "tag": str(f.get("title") or "").strip(),
-                     "u": "https://archive.org/download/%s/%s" % (ident, urllib.parse.quote(n)), "d": d}
+                     "u": "https://archive.org/download/%s/%s" % (ident, urllib.parse.quote(n)), "d": d, "art": art}
     return list(out.values()), skipped, has_desc
 
 
@@ -262,6 +266,8 @@ def main():
                         continue
                     seen.add(k)
                     item = {"s": series, "t": final, "u": r["u"], "d": r["d"]}
+                    if r.get("art"):
+                        item["p"] = r["art"]
                     if date:
                         item["a"] = date
                         c["date"] += 1
@@ -298,6 +304,7 @@ def main():
                                                               pct(tot["ep"], tot["eps"]), pct(tot["title"], tot["eps"]),
                                                               pct(tot["tag"], tot["eps"])),
             "", "Series marked CHECK need a different search query in channels.json.", ""]
+    head.insert(2, "Archive cover images: %d episodes belong to an item with an original cover image." % sum(1 for l in catalog.values() for x in l if "p" in x))
     tail = ["## Dead links removed", ""] + (["- %s: %d" % kv for kv in dead.items()] or ["- none"])
     tail += ["", "## Sample parsed results (title | air date | episode no.)", ""]
     tail += ["- %s: %s" % (s, " ;; ".join(v)) for s, v in shown.items()]

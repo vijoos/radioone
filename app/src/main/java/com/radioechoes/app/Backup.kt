@@ -16,6 +16,7 @@ object Backup {
         val o = JSONObject()
             .put("id", e.id).put("t", e.title).put("s", e.series)
             .put("d", e.date).put("u", e.duration).put("z", e.size).put("g", e.genre).put("l", e.url)
+        if (e.art.isNotBlank()) o.put("art", e.art)
         if (e.alts.isNotEmpty()) {
             val a = JSONArray()
             e.alts.forEach { a.put(it) }
@@ -30,7 +31,7 @@ object Backup {
         if (a != null) for (i in 0 until a.length()) alts.add(a.getString(i))
         return Episode(
             o.getInt("id"), o.optString("t"), o.optString("s"),
-            o.optString("d"), o.optString("u"), o.optString("z"), o.optString("g"), o.optString("l"), alts
+            o.optString("d"), o.optString("u"), o.optString("z"), o.optString("g"), o.optString("l"), alts, o.optString("art")
         )
     }
 

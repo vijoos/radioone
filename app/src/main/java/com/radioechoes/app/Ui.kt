@@ -1,5 +1,7 @@
 package com.radioechoes.app
 
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material.icons.filled.Replay
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -123,7 +125,11 @@ import kotlinx.coroutines.launch
 private val DarkScheme = darkColorScheme(
     primary = Color(0xFFE8B04A),
     onPrimary = Color(0xFF2A1604),
+    primaryContainer = Color(0xFF5A3A1A),
+    onPrimaryContainer = Color(0xFFF3E6D0),
     secondary = Color(0xFFC77D4E),
+    secondaryContainer = Color(0xFF4A3524),
+    onSecondaryContainer = Color(0xFFF3E6D0),
     background = Color(0xFF1A110B),
     onBackground = Color(0xFFF3E6D0),
     surface = Color(0xFF261A12),
@@ -136,7 +142,11 @@ private val DarkScheme = darkColorScheme(
 private val LightScheme = lightColorScheme(
     primary = Color(0xFF8A4B14),
     onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFEBD5B0),
+    onPrimaryContainer = Color(0xFF2A1A0E),
     secondary = Color(0xFFA85F2E),
+    secondaryContainer = Color(0xFFE3CFA9),
+    onSecondaryContainer = Color(0xFF2A1A0E),
     background = Color(0xFFFBF3E4),
     onBackground = Color(0xFF2A1A0E),
     surface = Color(0xFFF3E6CE),
@@ -146,16 +156,53 @@ private val LightScheme = lightColorScheme(
     outline = Color(0xFF8A7355)
 )
 
+private val WhiteScheme = lightColorScheme(
+    primary = Color(0xFF8A4B14),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFF1DFC7),
+    onPrimaryContainer = Color(0xFF2A1A0E),
+    secondary = Color(0xFFA85F2E),
+    secondaryContainer = Color(0xFFEFE3D3),
+    onSecondaryContainer = Color(0xFF2A1A0E),
+    background = Color(0xFFFFFFFF),
+    onBackground = Color(0xFF1C1B1F),
+    surface = Color(0xFFF7F5F2),
+    onSurface = Color(0xFF1C1B1F),
+    surfaceVariant = Color(0xFFEDE8E1),
+    onSurfaceVariant = Color(0xFF4E463D),
+    outline = Color(0xFF7C7368)
+)
+
+private val BlackScheme = darkColorScheme(
+    primary = Color(0xFFE8B04A),
+    onPrimary = Color(0xFF2A1604),
+    primaryContainer = Color(0xFF3A2A12),
+    onPrimaryContainer = Color(0xFFF3E6D0),
+    secondary = Color(0xFFC77D4E),
+    secondaryContainer = Color(0xFF2A2118),
+    onSecondaryContainer = Color(0xFFF3E6D0),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFEDEDED),
+    surface = Color(0xFF0D0D0D),
+    onSurface = Color(0xFFEDEDED),
+    surfaceVariant = Color(0xFF1B1B1B),
+    onSurfaceVariant = Color(0xFFBDBDBD),
+    outline = Color(0xFF5C5C5C)
+)
+
+/** Theme choices: 2 = sepia dark, 1 = sepia light, 3 = white, 4 = black, 0 = follow the phone. */
 @Composable
 fun RadioTheme(content: @Composable () -> Unit) {
-    val dark = when (Store.themeMode) {
-        1 -> false
-        2 -> true
-        else -> isSystemInDarkTheme()
+    val scheme = when (Store.themeMode) {
+        1 -> LightScheme
+        2 -> DarkScheme
+        3 -> WhiteScheme
+        4 -> BlackScheme
+        else -> if (isSystemInDarkTheme()) DarkScheme else LightScheme
     }
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * Store.textScale)) {
-        MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, content = content)
+        MaterialTheme(colorScheme = scheme, content = content)
     }
 }
 
@@ -191,29 +238,6 @@ fun genreStyle(name: String): Pair<String, Color> {
     }
 }
 
-@Composable
-fun GenreTile(name: String, label: String, modifier: Modifier, onClick: () -> Unit) {
-    val style = genreStyle(name)
-    Box(
-        modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(style.second)
-            .clickable(onClick = onClick)
-    ) {
-        Column(
-            Modifier.padding(14.dp).heightIn(min = 100.dp).fillMaxWidth(),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(style.first, fontSize = 34.sp)
-            Column {
-                Text(name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (label.isNotBlank()) {
-                    Text(label, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-    }
-}
 
 // ---------------------------------------------------------------- navigation
 
@@ -719,84 +743,6 @@ fun PageBody(page: Page, showFilter: Boolean) {
 
 // ---------------------------------------------------------------- home
 
-@Composable
-fun HomeScreen() {
-    val ctx = LocalContext.current
-    val app = ctx.applicationContext
-    val scope = rememberCoroutineScope()
-    val today by rememberLoad("home-today") { Site.loadPage(Site.onThisDayUrl(), null, false) }
-    LaunchedEffect(Unit) { Channels.ensureLoaded(app) }
-
-    LazyColumn(Modifier.fillMaxSize()) {
-        item(key = "title") {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("RadioEchoes", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                    Text("Old time radio, any time.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IconButton(onClick = { Nav.push(Screen.Settings) }) { Icon(Icons.Filled.Settings, "Settings") }
-            }
-        }
-        item(key = "radio") { HomeRadioCard(app) }
-        item(key = "spin") {
-            OutlinedButton(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                onClick = {
-                    scope.launch {
-                        Toast.makeText(ctx, "Tuning the dial…", Toast.LENGTH_SHORT).show()
-                        val ep = try { Site.randomEpisode() } catch (e: Exception) { null }
-                        if (ep != null) Playback.play(listOf(ep), 0)
-                        else Toast.makeText(ctx, "Couldn't tune anything in. Try again!", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            ) {
-                Icon(Icons.Filled.Casino, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Spin the Dial: play something random")
-            }
-        }
-
-        val cont = Store.history.filter { Store.position(it.id) > 30_000 }.take(3)
-        if (cont.isNotEmpty()) {
-            item(key = "h-title") { SectionTitle("Continue listening") }
-            itemsIndexed(cont, key = { _, e -> "h" + e.id }) { i, e -> EpisodeRow(e, cont, i) }
-        }
-
-        item(key = "today-title") { SectionTitle("On this day in radio", "See all") { Nav.push(Screen.OnThisDay) } }
-        previewSection("t", today, 4)
-    }
-}
-
-/** The front door: your last channel with one button to tune in. */
-@Composable
-fun HomeRadioCard(app: Context) {
-    val st = Channels.current
-    val playing = Playback.channelMode && Playback.isPlaying
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painterResource(iconRes(app, st?.icon ?: "radio")), contentDescription = null,
-                tint = st?.color ?: MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp)
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text("ON YOUR RADIO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                Text(st?.name ?: "Channels", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                Text(if (playing) "Playing now" else "Always on, joined mid-show", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            }
-            Button(onClick = { Channels.play(app) }, enabled = st != null) {
-                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null)
-                Spacer(Modifier.width(4.dp))
-                Text(if (playing) "Pause" else "Tune in")
-            }
-        }
-    }
-}
-
 private fun LazyListScope.previewSection(prefix: String, state: Load<Page>, count: Int) {
     when (state) {
         is Load.Loading -> item(key = "$prefix-load") { Spinner() }
@@ -810,33 +756,6 @@ private fun LazyListScope.previewSection(prefix: String, state: Load<Page>, coun
 
 // ---------------------------------------------------------------- browse
 
-@Composable
-fun BrowseScreen() {
-    val genres by rememberLoad("genres") { Site.loadGenres() }
-    LazyColumn(Modifier.fillMaxSize()) {
-        item(key = "hdr") { Header("Browse") }
-        item(key = "a") { LinkRow("All series, A to Z", "Every show on the site") { Nav.push(Screen.AllSeries) } }
-        item(key = "b") { LinkRow("Collections", "Holidays, history and favorite themes") { Nav.push(Screen.Collections) } }
-        item(key = "c") { LinkRow("On this day in radio", "Shows first broadcast on today's date") { Nav.push(Screen.OnThisDay) } }
-        item(key = "d") { LinkRow("Recent additions", "The newest episodes") { Nav.push(Screen.Recent) } }
-        item(key = "gt") { SectionTitle("Genres") }
-        when (val g = genres) {
-            is Load.Loading -> item(key = "gl") { Spinner() }
-            is Load.Err -> item(key = "ge") { ErrorBox(g.msg) }
-            is Load.Ok -> itemsIndexed(g.v.chunked(2), key = { _, pair -> "gr:" + pair.first().key }) { _, pair ->
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    pair.forEach { l ->
-                        GenreTile(l.key, l.label, Modifier.weight(1f)) { Nav.push(Screen.Genre(l.key)) }
-                    }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun CollectionsScreen() {
@@ -1171,10 +1090,7 @@ fun SettingsScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Header("Settings", onBack = { Nav.pop() })
         SectionTitle("Appearance")
-        ChoiceRow(
-            listOf("Dark", "Light", "Match phone"),
-            when (Store.themeMode) { 2 -> 0; 1 -> 1; else -> 2 }
-        ) { i -> Store.setTheme(when (i) { 0 -> 2; 1 -> 1; else -> 0 }) }
+        ThemeSection()
         SectionTitle("Text size")
         ChoiceRow(
             listOf("Normal", "Large", "Extra large"),
@@ -1205,7 +1121,9 @@ fun SettingsScreen() {
 fun MiniPlayer() {
     val ep = Playback.current ?: return
     Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().clickable { Nav.showPlayer = true }) {
-        Row(Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            EpisodeArt(ep, Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)))
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(ep.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                 Text(ep.series, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1305,6 +1223,8 @@ fun PlayerScreen() {
                 BrowserButton(Site.playUrl(ep.id))
             }
             Spacer(Modifier.weight(1f))
+            EpisodeArt(ep, Modifier.fillMaxWidth(0.62f).aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
+            Spacer(Modifier.padding(8.dp))
             Text(ep.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.padding(4.dp))
             if (ep.series.isNotBlank()) {
@@ -1368,6 +1288,11 @@ fun PlayerScreen() {
                         DropdownMenuItem(text = { Text("End of this episode") }, onClick = { Playback.setSleepAtEnd(); sleepMenu = false })
                         DropdownMenuItem(text = { Text("Off") }, onClick = { Playback.setSleep(0); sleepMenu = false })
                     }
+                }
+                TextButton(onClick = { Playback.seekTo(0) }) {
+                    Icon(Icons.Filled.Replay, null)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Restart")
                 }
                 TextButton(onClick = { Nav.showQueue = true }) {
                     Icon(Icons.Filled.QueueMusic, null)

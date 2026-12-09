@@ -183,6 +183,7 @@ object Channels {
         startMerge(ctx.applicationContext)
         refreshRemote(ctx.applicationContext)
         siteGenres = Site.loadGenres()
+        try { SeriesDirectory.load() } catch (e: CancellationException) { throw e } catch (e: Exception) { }
     }
 
     private fun builtOf(t: String): String = try { JSONObject(t).optString("built", "") } catch (e: Exception) { "" }
@@ -201,8 +202,10 @@ object Channels {
 
     private fun fromCatalog(o: JSONObject, genre: String): Episode {
         val url = o.getString("u")
+        val p = o.optString("p", "")
         return Episode(-1 - (url.hashCode() and 0x3fffffff), o.getString("t"), o.getString("s"),
-            siteDate(o.optString("a", "")), hms(o.getLong("d")), "", genre, url)
+            siteDate(o.optString("a", "")), hms(o.getLong("d")), "", genre, url, emptyList(),
+            if (p.isEmpty()) "" else "https://archive.org/download/$p")
     }
 
     private fun readCatalog(ctx: Context) {
@@ -479,10 +482,11 @@ object Channels {
         Playback.artFor = { ep -> art(app, st, ep.series) }
         Playback.onChannelNeedsMore = { topUp() }
         val start = {
-            val (i, off) = s.locate(System.currentTimeMillis() / 1000)
+            // Each episode plays from its beginning: the clock only decides which one comes first.
+            val (i, _) = s.locate(System.currentTimeMillis() / 1000)
             val n = minOf(10, s.eps.size)
             next = (i + n) % s.eps.size
-            Playback.playChannel(List(n) { s.eps[(i + it) % s.eps.size] }, off * 1000)
+            Playback.playChannel(List(n) { s.eps[(i + it) % s.eps.size] }, 0L)
         }
         val t = tts
         if (ttsReady && t != null) {

@@ -77,26 +77,12 @@ object SiteMerge {
             primary.id, title, primary.series, date,
             primary.duration.ifBlank { other.duration }, primary.size.ifBlank { other.size },
             primary.genre.ifBlank { other.genre }, primary.url,
-            (primary.alts + uriOf(other)).distinct()
+            (primary.alts + uriOf(other)).distinct(), primary.art.ifBlank { other.art }
         )
     }
 
-    private var indexCache: List<SeriesItem>? = null
-
-    /** Every series on the website (from the 21 genre lists), so our show names can be matched without searching. */
-    suspend fun siteIndex(): List<SeriesItem> {
-        indexCache?.let { return it }
-        val out = LinkedHashMap<String, SeriesItem>()
-        for (g in Site.loadGenres()) {
-            try {
-                for (s in Site.loadGenreSeries(g.key).series) out.putIfAbsent(s.name, s)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) { }
-            delay(100)
-        }
-        return out.values.toList().also { indexCache = it }
-    }
+    /** Every series on the website, so our show names can be matched without searching. */
+    suspend fun siteIndex(): List<SeriesItem> = SeriesDirectory.load().map { SeriesItem(it.name, it.count.toString()) }
 
     /** All episodes of one website series (following its pages), tagged with our name for the show. */
     suspend fun siteSeriesEpisodes(name: String, canonical: String): List<Episode> {

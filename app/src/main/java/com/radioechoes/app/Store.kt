@@ -150,6 +150,21 @@ object Store {
 
     fun position(id: Int): Long = sp.getLong("p$id", 0L)
 
+    /** Changes whenever Continue listening is trimmed, so screens showing it update. */
+    var resumeTick by mutableIntStateOf(0)
+
+    fun clearResume(id: Int) {
+        sp.edit().putLong("p$id", 0L).apply()
+        resumeTick++
+    }
+
+    fun clearAllResume() {
+        val e = sp.edit()
+        history.forEach { e.putLong("p${it.id}", 0L) }
+        e.apply()
+        resumeTick++
+    }
+
     fun isPlayed(id: Int): Boolean = played.containsKey(id)
 
     fun setPlayed(id: Int, value: Boolean) {
