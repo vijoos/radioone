@@ -18,6 +18,13 @@ jobs:
       - name: Build the channel catalog from the Internet Archive
         run: python scripts/build_catalog.py
 
+      - name: Check the series-index script (no network)
+        run: python scripts/build_series_index.py --selftest
+
+      - name: List the shows in the Internet Archive collection (report only, the app does not use it yet)
+        run: python scripts/build_series_index.py
+        continue-on-error: true
+
       - name: Point the app at this repository's catalog.json
         run: sed -i "s#REPO_PLACEHOLDER#${{ github.repository }}/${{ github.event.repository.default_branch }}#" app/src/main/java/com/radioechoes/app/Channels.kt
 
@@ -50,3 +57,5 @@ jobs:
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             catalog_report.md
+            series_index_report.md
+            series_index.json
