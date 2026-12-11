@@ -20,6 +20,7 @@ import urllib.request
 
 COLLECTION = "oldtimeradio"
 MAX_ITEMS = 60000          # stop after this many items so the build stays short
+MAX_SECONDS = 420          # ...or after this long, using whatever has been read by then
 PER_REQUEST = 5000
 UA = "RadioEchoesPersonalApp/1.0 (family use)"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,12 +40,25 @@ CUT = re.compile(
 )
 
 
+PREFIX = re.compile(r"^(?:OTRR|OTR|Old Time Radio)\s+", re.I)
+SUFFIX = re.compile(r"\s+(?:\d+\s+)?(?:Singles|Episodes?|Collection|Complete|Series|Radio Show|Show|OTR|Old Time Radio)$", re.I)
+
+
 def show_name(title):
     """Guess the show's name from an item title or identifier; '' when nothing sensible comes out."""
     t = (title or "").replace("_", " ")
     t = re.sub(r"\s+", " ", t).strip()
+    if " " not in t:
+        t = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", t)      # TheSaintVincentPriceOTR -> The Saint Vincent Price OTR
     m = CUT.search(t)
     name = t[: m.start()] if m and m.start() >= 3 else t
+    for _ in range(4):                                  # peel off "OTRR ", " Singles", " 190 Episodes", " OTR" ...
+        before = name
+        name = PREFIX.sub("", name.strip())
+        name = re.sub(r"[^A-Za-z]+$", "", name).strip()
+        name = SUFFIX.sub("", name).strip()
+        if name == before:
+            break
     name = re.sub(r"[^A-Za-z]+$", "", name).strip()
     if len(name) < 3 or len(name) > 60 or len(re.findall(r"[A-Za-z]", name)) < 3:
         return ""
@@ -105,12 +119,13 @@ def get_json(url, tries=3):
     raise RuntimeError("request failed: %s (%s)" % (url[:120], last))
 
 
-def fetch_items():
-    """Pages through the Archive's scrape API; falls back to the older search API if that fails."""
+def fetch_items(notes):
+    """Pages through the Archive's scrape API; falls back to the older search API. Keeps partial results on trouble."""
+    t0 = time.time()
     q = "collection:%s AND mediatype:audio" % COLLECTION
     items, cursor, total = [], None, None
     try:
-        while len(items) < MAX_ITEMS:
+        while len(items) < MAX_ITEMS and time.time() - t0 < MAX_SECONDS:
             params = {"q": q, "fields": "identifier,title,downloads", "count": str(PER_REQUEST)}
             if cursor:
                 params["cursor"] = cursor
@@ -124,18 +139,26 @@ def fetch_items():
             time.sleep(1)
         return items, total, "scrape API"
     except Exception as e:
-        print("scrape API failed (%s); trying the search API" % e, flush=True)
-    items, page = [], 1
-    while len(items) < MAX_ITEMS:
-        params = {"q": q, "fl[]": ["identifier", "title", "downloads"], "rows": "1000", "page": str(page), "output": "json"}
-        d = get_json("https://archive.org/advancedsearch.php?" + urllib.parse.urlencode(params, doseq=True))
-        docs = d.get("response", {}).get("docs", [])
-        total = d.get("response", {}).get("numFound", total)
-        if not docs:
-            break
-        items.extend(docs)
-        page += 1
-        time.sleep(1)
+        notes.append("The scrape API stopped after %d items: %s" % (len(items), e))
+        print(notes[-1], flush=True)
+        if items:
+            return items, total, "scrape API (partial)"
+    page = 1
+    try:
+        while len(items) < MAX_ITEMS and time.time() - t0 < MAX_SECONDS:
+            params = {"q": q, "fl[]": ["identifier", "title", "downloads"], "rows": "1000", "page": str(page), "output": "json"}
+            d = get_json("https://archive.org/advancedsearch.php?" + urllib.parse.urlencode(params, doseq=True))
+            docs = d.get("response", {}).get("docs", [])
+            total = d.get("response", {}).get("numFound", total)
+            if not docs:
+                break
+            items.extend(docs)
+            print("search API: %d items so far (total %s)" % (len(items), total), flush=True)
+            page += 1
+            time.sleep(1)
+    except Exception as e:
+        notes.append("The search API stopped after %d items: %s" % (len(items), e))
+        print(notes[-1], flush=True)
     return items, total, "search API"
 
 
@@ -199,8 +222,35 @@ def write_report(groups, unnamed, scanned, total, how):
     open(os.path.join(ROOT, "series_index_report.md"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
 
 
+def write_app_file(groups):
+    """A small version for the app to bundle: name, key and item count of shows with at least 3 items."""
+    shows = [{"name": g["name"], "key": g["key"], "items": g["items"]} for g in groups if g["items"] >= 3][:4000]
+    json.dump({"shows": shows}, open(os.path.join(ROOT, "series_index_app.json"), "w", encoding="utf-8"), ensure_ascii=False)
+
+
+def write_failure(notes):
+    open(os.path.join(ROOT, "series_index_report.md"), "w", encoding="utf-8").write(
+        "# Archive series index report\n\nNo shows could be listed this time.\n\n"
+        + "\n".join("- " + n for n in notes) + "\n\n"
+        "Nothing is broken: the app simply shows the RadioEchoes series only until a build succeeds.\n"
+    )
+
+
 def main():
-    items, total, how = fetch_items()
+    notes = []
+    items, total, how = [], None, "none"
+    try:
+        items, total, how = fetch_items(notes)
+    except Exception as e:  # never stop the build
+        notes.append("Unexpected problem: %r" % (e,))
+    if not items:
+        notes.append("No items were read from the Internet Archive.")
+        write_failure(notes)
+        json.dump({"collection": COLLECTION, "scanned": 0, "total": total, "shows": []},
+                  open(os.path.join(ROOT, "series_index.json"), "w", encoding="utf-8"))
+        write_app_file([])
+        print("no items; wrote a failure report")
+        return
     groups, unnamed = group(items)
     keep = groups[:6000]
     json.dump(
@@ -209,6 +259,10 @@ def main():
         ensure_ascii=False,
     )
     write_report(groups, unnamed, len(items), total, how)
+    write_app_file(groups)
+    if notes:
+        with open(os.path.join(ROOT, "series_index_report.md"), "a", encoding="utf-8") as f:
+            f.write("\n## Notes\n\n" + "\n".join("- " + n for n in notes) + "\n")
     print("done: %d items, %d shows" % (len(items), len(groups)))
 
 
@@ -222,6 +276,11 @@ def selftest():
         "Dragnet (1951) Big Girl": "Dragnet",
         "Escape - 2 - The Title": "Escape",
         "Calling All Cars 37-11-11 Title": "Calling All Cars",
+        "OTRR_Boston_Blackie_Singles": "Boston Blackie",
+        "Our_Miss_Brooks_190_Episodes": "Our Miss Brooks",
+        "TheSaintVincentPriceOTR": "The Saint Vincent Price",
+        "OTRR Gunsmoke Singles": "Gunsmoke",
+        "Fibber_McGee_and_Molly_410102": "Fibber McGee and Molly",
         "X1": "",
         "0123456789abcdef0123": "",
     }
