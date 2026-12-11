@@ -73,12 +73,23 @@ def norm(name):
     return re.sub(r"\s+", " ", n).strip()
 
 
+def as_text(v):
+    """The Archive sometimes sends a field as a list (e.g. several titles); use the first non-empty one."""
+    if isinstance(v, (list, tuple)):
+        for x in v:
+            t = as_text(x)
+            if t:
+                return t
+        return ""
+    return "" if v is None else str(v).strip()
+
+
 def group(items):
     """items: dicts with title, identifier, downloads. Returns (groups sorted by size, unnamed titles)."""
     by = {}
     unnamed = []
     for it in items:
-        title = it.get("title") or it.get("identifier") or ""
+        title = as_text(it.get("title")) or as_text(it.get("identifier"))
         name = show_name(title)
         key = norm(name)
         if not key:
@@ -88,7 +99,7 @@ def group(items):
         g["forms"][name] += 1
         g["items"] += 1
         try:
-            g["downloads"] += int(it.get("downloads") or 0)
+            g["downloads"] += int(float(as_text(it.get("downloads")) or 0))
         except (TypeError, ValueError):
             pass
         if len(g["samples"]) < 3:
@@ -251,19 +262,27 @@ def main():
         write_app_file([])
         print("no items; wrote a failure report")
         return
-    groups, unnamed = group(items)
-    keep = groups[:6000]
-    json.dump(
-        {"collection": COLLECTION, "scanned": len(items), "total": total, "shows": keep},
-        open(os.path.join(ROOT, "series_index.json"), "w", encoding="utf-8"),
-        ensure_ascii=False,
-    )
-    write_report(groups, unnamed, len(items), total, how)
-    write_app_file(groups)
-    if notes:
-        with open(os.path.join(ROOT, "series_index_report.md"), "a", encoding="utf-8") as f:
-            f.write("\n## Notes\n\n" + "\n".join("- " + n for n in notes) + "\n")
-    print("done: %d items, %d shows" % (len(items), len(groups)))
+    try:
+        groups, unnamed = group(items)
+        keep = groups[:6000]
+        json.dump(
+            {"collection": COLLECTION, "scanned": len(items), "total": total, "shows": keep},
+            open(os.path.join(ROOT, "series_index.json"), "w", encoding="utf-8"),
+            ensure_ascii=False,
+        )
+        write_report(groups, unnamed, len(items), total, how)
+        write_app_file(groups)
+        if notes:
+            with open(os.path.join(ROOT, "series_index_report.md"), "a", encoding="utf-8") as f:
+                f.write("\n## Notes\n\n" + "\n".join("- " + n for n in notes) + "\n")
+        print("done: %d items, %d shows" % (len(items), len(groups)))
+    except Exception:
+        import traceback
+        notes.append("The %d items were read, but sorting them into shows failed:" % len(items))
+        notes.append("`" + traceback.format_exc().strip().splitlines()[-1] + "`")
+        print(traceback.format_exc(), flush=True)
+        write_failure(notes)
+        write_app_file([])
 
 
 def selftest():
@@ -296,6 +315,16 @@ def selftest():
     groups, unnamed = group(items)
     assert groups[0]["name"] == "Suspense" and groups[0]["items"] == 2 and groups[0]["downloads"] == 15, groups
     assert len(groups) == 2 and unnamed == ["12345"], (groups, unnamed)
+    # the Archive sometimes sends a title (or other field) as a list, or leaves it out
+    odd = [
+        {"title": ["Dragnet - 490804 - A", "other"], "identifier": "d1", "downloads": ["12"]},
+        {"title": [], "identifier": "OTRR_Dragnet_Singles", "downloads": None},
+        {"title": None, "identifier": None},
+        {"identifier": ["x"], "title": [None, "Dragnet 490811 B"]},
+    ]
+    g2, u2 = group(odd)
+    assert g2[0]["name"] == "Dragnet" and g2[0]["items"] == 3 and g2[0]["downloads"] == 12, (g2, u2)
+    assert len(u2) == 1, u2
     print("self-test passed")
 
 
