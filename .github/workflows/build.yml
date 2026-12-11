@@ -21,9 +21,13 @@ jobs:
       - name: Check the series-index script (no network)
         run: python scripts/build_series_index.py --selftest
 
-      - name: List the shows in the Internet Archive collection (report only, the app does not use it yet)
+      - name: List the shows in the Internet Archive collection
         run: python scripts/build_series_index.py
         continue-on-error: true
+
+      - name: Give the app the list of Archive shows
+        run: |
+          if [ -f series_index_app.json ]; then cp series_index_app.json app/src/main/assets/series_index.json; fi
 
       - name: Point the app at this repository's catalog.json
         run: sed -i "s#REPO_PLACEHOLDER#${{ github.repository }}/${{ github.event.repository.default_branch }}#" app/src/main/java/com/radioechoes/app/Channels.kt
