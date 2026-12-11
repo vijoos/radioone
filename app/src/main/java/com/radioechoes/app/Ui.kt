@@ -256,6 +256,7 @@ sealed class Screen {
     object OnThisDay : Screen()
     object Settings : Screen()
     data class Genre(val name: String) : Screen()
+    data class Season(val key: String) : Screen()
     data class SeriesEps(val name: String) : Screen()
     data class Collection(val slug: String, val title: String) : Screen()
     data class Playlist(val name: String) : Screen()
@@ -652,6 +653,7 @@ fun ScreenHost(s: Screen) {
         is Screen.Collections -> CollectionsScreen()
         is Screen.OnThisDay -> PageScreen("On this day in radio", Site.onThisDayUrl())
         is Screen.Genre -> GenreScreen(s.name)
+        is Screen.Season -> SeasonScreen(s.key)
         is Screen.Playlist -> PlaylistScreen(s.name)
         is Screen.SeriesEps -> PageScreen(
             s.name, Site.seriesUrl(s.name), defaultSeries = s.name,
@@ -1127,7 +1129,10 @@ fun MiniPlayer() {
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(ep.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                Text(ep.series, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    if (ep.isLive && Playback.nowPlaying.isNotEmpty()) Playback.nowPlaying else ep.series,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             IconButton(onClick = { Playback.toggle() }) {
                 Icon(if (Playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Play or pause", tint = MaterialTheme.colorScheme.primary)
@@ -1240,7 +1245,18 @@ fun PlayerScreen() {
             Spacer(Modifier.weight(1f))
 
             if (ep.isLive) {
-                Text("● LIVE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 24.dp))
+                Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("● LIVE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    if (Playback.nowPlaying.isNotEmpty()) {
+                        Text(
+                            "Now playing: " + Playback.nowPlaying,
+                            modifier = Modifier.padding(top = 8.dp),
+                            textAlign = TextAlign.Center,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             } else {
             Slider(
                 value = (drag ?: (Playback.positionMs.toFloat() / dur)).coerceIn(0f, 1f),

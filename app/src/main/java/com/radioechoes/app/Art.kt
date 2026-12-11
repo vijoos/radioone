@@ -7,6 +7,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +35,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 
-/** One piece of default artwork for each of the website's 21 genres, drawn by the app (no image files). */
+/** One piece of default artwork for each of the website's 21 genres (the illustrated covers in res/drawable-nodpi). */
 object Art {
     val KEYS = listOf(
         "Adventure", "Comedy", "Detective", "Drama", "Espanol", "Historical", "Kids", "Miscellaneous", "Mystery", "News",
@@ -130,25 +131,38 @@ object Art {
         return if (fromSeries != null) key(fromSeries) else direct
     }
 
-    /** A small picture file for the lock screen and notification, made once per genre. */
+    /** The illustrated cover for a genre key (one of KEYS). */
+    fun coverRes(key: String): Int = when (key) {
+        "Adventure" -> R.drawable.genre_adventure
+        "Comedy" -> R.drawable.genre_comedy
+        "Detective" -> R.drawable.genre_detective
+        "Drama" -> R.drawable.genre_drama
+        "Espanol" -> R.drawable.genre_espanol
+        "Historical" -> R.drawable.genre_historical
+        "Kids" -> R.drawable.genre_kids
+        "Mystery" -> R.drawable.genre_mystery
+        "News" -> R.drawable.genre_news
+        "Patriotic" -> R.drawable.genre_patriotic
+        "Quiz" -> R.drawable.genre_quiz
+        "Religion" -> R.drawable.genre_religion
+        "SciFi" -> R.drawable.genre_scifi
+        "Soap" -> R.drawable.genre_soap
+        "Sports" -> R.drawable.genre_sports
+        "Talk" -> R.drawable.genre_talk
+        "Thriller" -> R.drawable.genre_thriller
+        "Variety" -> R.drawable.genre_variety
+        "Western" -> R.drawable.genre_western
+        "WW2" -> R.drawable.genre_ww2
+        else -> R.drawable.genre_miscellaneous
+    }
+
+    /** A picture file for the lock screen and notification: the genre cover, copied out of the app once. */
     fun fileUri(ctx: Context, key: String): Uri? = try {
         val folder = File(ctx.cacheDir, "art")
         folder.mkdirs()
-        val f = File(folder, "genre_$key.png")
+        val f = File(folder, "cover_$key.webp")
         if (!f.exists()) {
-            val sz = 320
-            val (c1, c2) = colors(key)
-            val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
-            val cv = Canvas(bmp)
-            val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            p.shader = LinearGradient(0f, 0f, sz.toFloat(), sz.toFloat(), c1.toArgb(), c2.toArgb(), Shader.TileMode.CLAMP)
-            cv.drawRect(0f, 0f, sz.toFloat(), sz.toFloat(), p)
-            ContextCompat.getDrawable(ctx, iconRes(ctx, icon(key)))?.mutate()?.let { d ->
-                d.setTint(0xE6FFFFFF.toInt())
-                d.setBounds(80, 80, 240, 240)
-                d.draw(cv)
-            }
-            f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            ctx.resources.openRawResource(coverRes(key)).use { input -> f.outputStream().use { out -> input.copyTo(out) } }
         }
         Uri.fromFile(f)
     } catch (e: Exception) {
@@ -156,19 +170,15 @@ object Art {
     }
 }
 
-/** The default artwork for a genre: a colour gradient with the genre's icon. */
+/** The default artwork for a genre: its illustrated cover. */
 @Composable
-fun GenreArt(genre: String, modifier: Modifier = Modifier, iconFraction: Float = 0.5f) {
-    val key = Art.key(genre)
-    val (c1, c2) = Art.colors(key)
-    val ctx = LocalContext.current
-    Box(modifier.background(Brush.linearGradient(listOf(c1, c2))), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize(0.84f).clip(CircleShape).background(Color.White.copy(alpha = 0.10f)))
-        Icon(
-            painterResource(iconRes(ctx, Art.icon(key))), contentDescription = null,
-            tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.fillMaxSize(iconFraction)
-        )
-    }
+fun GenreArt(genre: String, modifier: Modifier = Modifier) {
+    Image(
+        painterResource(Art.coverRes(Art.key(genre))),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+    )
 }
 
 /** The show's real cover from the Internet Archive when it has one, otherwise the genre artwork. */

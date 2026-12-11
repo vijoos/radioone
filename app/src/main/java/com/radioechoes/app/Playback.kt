@@ -53,6 +53,10 @@ object Playback {
     var queueIndex by mutableIntStateOf(0)
         private set
 
+    /** What the live station says is on air now (its stream title), or "" when it doesn't say. */
+    var nowPlaying by mutableStateOf("")
+        private set
+
     /** Where the audio now playing comes from; follows a fail-over to the other website. */
     var source by mutableStateOf(AudioSource.NONE)
         private set
@@ -84,6 +88,16 @@ object Playback {
                 sleepAtEnd = false
                 controller?.pause()
                 message = "Sleep timer: paused at the end of the episode. Good night!"
+            }
+        }
+
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+            val item = controller?.currentMediaItem
+            val id = item?.mediaId?.toIntOrNull()
+            nowPlaying = if (id != null && id in LIVE_ID_MIN..LIVE_ID_MAX) {
+                LiveParse.cleanNowPlaying(mediaMetadata.title?.toString(), item.mediaMetadata.title?.toString().orEmpty())
+            } else {
+                ""
             }
         }
 
@@ -205,6 +219,7 @@ object Playback {
     }
 
     private fun applyItem(item: MediaItem?) {
+        nowPlaying = ""
         if (item == null) {
             hasMedia = false
             current = null
@@ -399,6 +414,7 @@ object Playback {
         hasMedia = false
         current = null
         source = AudioSource.NONE
+        nowPlaying = ""
         isPlaying = false
         sleepAtEnd = false
         channelMode = false

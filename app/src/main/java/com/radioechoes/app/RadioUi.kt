@@ -126,7 +126,6 @@ private fun PillButton(label: String, on: Boolean, modifier: Modifier = Modifier
 
 @Composable
 private fun LiveStationsList() {
-    val ctx = LocalContext.current.applicationContext
     val all = LiveStations.all
     var q by rememberSaveable { mutableStateOf("") }
     var tag by rememberSaveable { mutableStateOf("") }
@@ -138,7 +137,6 @@ private fun LiveStationsList() {
                 (needle.isEmpty() || s.title.contains(needle, true) || s.place.contains(needle, true))
         }
     }
-    val nowId = Playback.current?.takeIf { it.isLive }?.id
 
     if (all.isEmpty()) {
         Center { Text("The station list could not be read.", textAlign = TextAlign.Center) }
@@ -170,49 +168,55 @@ private fun LiveStationsList() {
             Center { Text("No station matches.", textAlign = TextAlign.Center) }
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
-                items(shown, key = { it.id }) { s ->
-                    val on = nowId == s.id
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                RadioTab.rememberLive(ctx, s.url)
-                                Playback.playLive(s.toEpisode())
-                            }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        GenreArt(s.artGenre, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                s.title,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                (listOf(s.place) + s.tags.take(2)).joinToString(" · "),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (on) {
-                            Icon(
-                                if (Playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                if (Playback.isPlaying) "Playing, tap to pause" else "Paused, tap to play",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                }
+                items(shown, key = { it.id }) { s -> LiveStationRow(s) }
             }
         }
     }
+}
+
+/** One live station as a list row (used in the Radio tab and on the seasonal pages). */
+@Composable
+fun LiveStationRow(s: LiveStation) {
+    val ctx = LocalContext.current.applicationContext
+    val on = Playback.current?.id == s.id
+    val said = if (on && Playback.isPlaying) Playback.nowPlaying else ""
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable {
+                RadioTab.rememberLive(ctx, s.url)
+                Playback.playLive(s.toEpisode())
+            }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        GenreArt(s.artGenre, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                s.title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                fontWeight = FontWeight.SemiBold,
+                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                if (said.isNotEmpty()) "Now playing: $said" else (listOf(s.place) + s.tags.take(2)).joinToString(" · "),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (said.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (on) {
+            Icon(
+                if (Playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                if (Playback.isPlaying) "Playing, tap to pause" else "Paused, tap to play",
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
 }
 
 /** The small icon (with a short name) that shows where the audio now playing comes from. */

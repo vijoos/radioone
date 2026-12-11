@@ -124,6 +124,20 @@ object LiveParse {
         return out.sortedBy { it.title.lowercase() }
     }
 
+    private val NOT_A_TITLE = setOf("unknown", "n/a", "no title", "untitled", "null", "live", "streaming", "advert", "advertisement")
+
+    /**
+     * What a live station says is playing (its stream title), tidied up. Returns "" when there is nothing useful:
+     * empty, very short, a placeholder, or just the station's own name.
+     */
+    fun cleanNowPlaying(raw: String?, stationName: String): String {
+        val t = raw.orEmpty().replace(Regex("\\s+"), " ").trim().trim('-', '–', '|', ' ')
+        if (t.length < 3) return ""
+        val low = t.lowercase()
+        if (low == stationName.trim().lowercase() || low in NOT_A_TITLE) return ""
+        return if (t.length > 120) t.take(120).trimEnd() + "…" else t
+    }
+
     /** The genre words used by the stations, most common first, for the filter row. */
     fun tagCounts(list: List<LiveStation>): List<Pair<String, Int>> =
         list.flatMap { it.tags.distinct() }

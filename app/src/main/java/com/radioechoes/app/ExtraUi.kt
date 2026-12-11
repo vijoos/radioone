@@ -2,6 +2,7 @@ package com.radioechoes.app
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +84,7 @@ fun HomeScreen() {
         }
         item(key = "radio") { HomeRadioCard(app) }
         item(key = "live") { HomeLiveCard(app) }
+        item(key = "season") { HomeSeasonCard() }
 
         if (cont.isNotEmpty()) {
             item(key = "c-title") { SectionTitle("Continue listening", "Clear all") { Store.clearAllResume() } }
@@ -175,7 +178,7 @@ fun HomeLiveCard(app: Context) {
                     style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
                 Text(
-                    if (st != null) (if (playing) "On air now" else "Your last station") else "${LiveStations.all.size} stations to choose from",
+                    if (st != null) (if (playing) Playback.nowPlaying.ifEmpty { "On air now" } else "Your last station") else "${LiveStations.all.size} stations to choose from",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
             }
@@ -325,26 +328,25 @@ private fun GenreRow(pair: List<LinkItem>) {
 @Composable
 fun GenreTile(name: String, label: String, modifier: Modifier, onClick: () -> Unit) {
     val key = Art.key(name)
-    val (c1, c2) = Art.colors(key)
-    val ctx = LocalContext.current
     Box(
         modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(Brush.linearGradient(listOf(c1, c2)))
             .clickable(onClick = onClick)
     ) {
-        Icon(
-            painterResource(iconRes(ctx, Art.icon(key))), contentDescription = null,
-            tint = Color.White.copy(alpha = 0.22f), modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(64.dp)
+        Image(
+            painterResource(Art.coverRes(key)), contentDescription = name,
+            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1f)
         )
-        Column(
-            Modifier.padding(14.dp).heightIn(min = 100.dp).fillMaxWidth(),
-            verticalArrangement = Arrangement.Bottom
-        ) {
-            Text(name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (label.isNotBlank()) {
-                Text(label, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
-            }
+        if (label.isNotBlank()) {
+            Text(
+                label, color = Color.White, style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            )
         }
     }
 }
