@@ -25,6 +25,9 @@ data class Episode(
         return norm(series) + "|" + (if (fullDate) date else norm(title))
     }
 
+    /** True for a live radio station rather than a recorded episode (live stations have ids in their own band). */
+    val isLive: Boolean get() = id in LIVE_ID_MIN..LIVE_ID_MAX
+
     fun subtitle(withSeries: Boolean = true): String =
         listOf(if (withSeries) series else "", fmtAired(date), shortLength())
             .filter { it.isNotBlank() }

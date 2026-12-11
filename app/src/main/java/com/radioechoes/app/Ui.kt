@@ -243,7 +243,7 @@ fun genreStyle(name: String): Pair<String, Color> {
 
 sealed class Screen {
     object Home : Screen()
-    object ChannelHome : Screen()
+    object Radio : Screen()
     object Guide : Screen()
     object Stations : Screen()
     object Browse : Screen()
@@ -275,7 +275,7 @@ private class NavTab(val screen: Screen, val label: String, val icon: ImageVecto
 
 private val tabs = listOf(
     NavTab(Screen.Home, "Home", Icons.Filled.Radio),
-    NavTab(Screen.ChannelHome, "Channels", Icons.Filled.Tune),
+    NavTab(Screen.Radio, "Radio", Icons.Filled.Tune),
     NavTab(Screen.Browse, "Browse", Icons.Filled.GridView),
     NavTab(Screen.Search, "Search", Icons.Filled.Search),
     NavTab(Screen.Library, "Library", Icons.Filled.LibraryMusic)
@@ -639,7 +639,7 @@ fun AppRoot() {
 fun ScreenHost(s: Screen) {
     when (s) {
         is Screen.Home -> HomeScreen()
-        is Screen.ChannelHome -> ChannelsScreen()
+        is Screen.Radio -> RadioScreen()
         is Screen.Guide -> GuideScreen()
         is Screen.Stations -> StationsScreen()
         is Screen.Browse -> BrowseScreen()
@@ -1220,7 +1220,7 @@ fun PlayerScreen() {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { Nav.showPlayer = false }) { Icon(Icons.Filled.KeyboardArrowDown, "Minimize") }
                 Text("Now playing", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                BrowserButton(Site.playUrl(ep.id))
+                if (ep.isLive) Spacer(Modifier.size(48.dp)) else BrowserButton(Site.playUrl(ep.id))
             }
             Spacer(Modifier.weight(1f))
             EpisodeArt(ep, Modifier.fillMaxWidth(0.62f).aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
@@ -1228,11 +1228,19 @@ fun PlayerScreen() {
             Text(ep.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.padding(4.dp))
             if (ep.series.isNotBlank()) {
-                TextButton(onClick = { Nav.showPlayer = false; Nav.push(Screen.SeriesEps(ep.series)) }) { Text(ep.series, color = MaterialTheme.colorScheme.primary) }
+                if (ep.isLive) {
+                    Text(ep.series, color = MaterialTheme.colorScheme.primary)
+                } else {
+                    TextButton(onClick = { Nav.showPlayer = false; Nav.push(Screen.SeriesEps(ep.series)) }) { Text(ep.series, color = MaterialTheme.colorScheme.primary) }
+                }
             }
             if (ep.date.isNotBlank()) Text("Broadcast ${ep.date}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            SourceBadge(Playback.source)
             Spacer(Modifier.weight(1f))
 
+            if (ep.isLive) {
+                Text("● LIVE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 24.dp))
+            } else {
             Slider(
                 value = (drag ?: (Playback.positionMs.toFloat() / dur)).coerceIn(0f, 1f),
                 onValueChange = { drag = it },
@@ -1245,19 +1253,20 @@ fun PlayerScreen() {
                 Text(fmt(((drag ?: (Playback.positionMs.toFloat() / dur)) * dur).toLong()), style = MaterialTheme.typography.bodySmall)
                 Text(if (Playback.durationMs > 0) fmt(Playback.durationMs) else "--:--", style = MaterialTheme.typography.bodySmall)
             }
+            }
 
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { Playback.previous() }) { Icon(Icons.Filled.SkipPrevious, "Previous") }
-                IconButton(onClick = { Playback.skip(-10_000) }) { Icon(Icons.Filled.Replay10, "Back 10 seconds") }
+                if (!ep.isLive) IconButton(onClick = { Playback.previous() }) { Icon(Icons.Filled.SkipPrevious, "Previous") }
+                if (!ep.isLive) IconButton(onClick = { Playback.skip(-10_000) }) { Icon(Icons.Filled.Replay10, "Back 10 seconds") }
                 Button(onClick = { Playback.toggle() }) {
                     Icon(if (Playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Play or pause")
                 }
-                IconButton(onClick = { Playback.skip(30_000) }) { Icon(Icons.Filled.Forward30, "Forward 30 seconds") }
-                IconButton(onClick = { Playback.next() }) { Icon(Icons.Filled.SkipNext, "Next") }
+                if (!ep.isLive) IconButton(onClick = { Playback.skip(30_000) }) { Icon(Icons.Filled.Forward30, "Forward 30 seconds") }
+                if (!ep.isLive) IconButton(onClick = { Playback.next() }) { Icon(Icons.Filled.SkipNext, "Next") }
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                Box {
+                if (!ep.isLive) Box {
                     TextButton(onClick = { speedMenu = true }) {
                         Icon(Icons.Filled.Speed, null)
                         Spacer(Modifier.width(4.dp))
@@ -1289,19 +1298,19 @@ fun PlayerScreen() {
                         DropdownMenuItem(text = { Text("Off") }, onClick = { Playback.setSleep(0); sleepMenu = false })
                     }
                 }
-                TextButton(onClick = { Playback.seekTo(0) }) {
+                if (!ep.isLive) TextButton(onClick = { Playback.seekTo(0) }) {
                     Icon(Icons.Filled.Replay, null)
                     Spacer(Modifier.width(4.dp))
                     Text("Restart")
                 }
-                TextButton(onClick = { Nav.showQueue = true }) {
+                if (!ep.isLive) TextButton(onClick = { Nav.showQueue = true }) {
                     Icon(Icons.Filled.QueueMusic, null)
                     Spacer(Modifier.width(4.dp))
                     Text("Queue")
                 }
             }
 
-            Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            if (ep.isLive) Spacer(Modifier.padding(12.dp)) else Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { Store.toggleFavorite(ep) }) {
                     Icon(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite", tint = MaterialTheme.colorScheme.primary)
                 }

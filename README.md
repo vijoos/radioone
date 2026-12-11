@@ -22,3 +22,9 @@ stations built from radioechoes.com genres).
 
 Edit `channels.json` to change channels or add series, then run the **Build APK** action.
 The first run builds the catalog from the Internet Archive and takes a while.
+
+## Version 1.7: Radio tab
+The old Channels tab is now **Radio**. A toggle at the top switches between **Live radio** (121 stations from
+`app/src/main/assets/stations.csv`) and **My channels** (your channels from the Internet Archive and RadioEchoes).
+The play window shows a small icon for where the audio comes from: RadioEchoes, Internet Archive, or a live station.
+To add or remove live stations, edit `stations.csv` (columns: title, location, location2, country, genres, stream_url, image_url).

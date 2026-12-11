@@ -1,0 +1,226 @@
+package com.radioechoes.app
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+/** Remembers which side of the Radio tab was open last: the live stations or your own channels. */
+object RadioTab {
+    var live by mutableStateOf(true)
+    private var loaded = false
+
+    fun init(ctx: Context) {
+        if (loaded) return
+        loaded = true
+        live = ctx.getSharedPreferences("channels", Context.MODE_PRIVATE).getBoolean("radio_live", true)
+    }
+
+    fun choose(ctx: Context, liveSide: Boolean) {
+        live = liveSide
+        ctx.getSharedPreferences("channels", Context.MODE_PRIVATE).edit().putBoolean("radio_live", liveSide).apply()
+    }
+}
+
+/** The Radio tab: a toggle between the live stations and your own channels (Internet Archive + RadioEchoes). */
+@Composable
+fun RadioScreen() {
+    val ctx = LocalContext.current.applicationContext
+    remember {
+        RadioTab.init(ctx)
+        LiveStations.load(ctx)
+        0
+    }
+    Column(Modifier.fillMaxSize()) {
+        RadioToggle()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (RadioTab.live) LiveStationsList() else ChannelsScreen()
+        }
+    }
+}
+
+@Composable
+private fun RadioToggle() {
+    val ctx = LocalContext.current.applicationContext
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 4.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(4.dp)
+    ) {
+        PillButton("Live radio", RadioTab.live, Modifier.weight(1f)) { RadioTab.choose(ctx, true) }
+        PillButton("My channels", !RadioTab.live, Modifier.weight(1f)) { RadioTab.choose(ctx, false) }
+    }
+}
+
+/** A rounded label that is filled when selected; used for the toggle and the genre filter. */
+@Composable
+private fun PillButton(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            textAlign = TextAlign.Center,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun LiveStationsList() {
+    val all = LiveStations.all
+    var q by rememberSaveable { mutableStateOf("") }
+    var tag by rememberSaveable { mutableStateOf("") }
+    val tags = remember(all) { LiveParse.tagCounts(all).filter { it.second >= 3 }.map { it.first } }
+    val shown = remember(all, q, tag) {
+        val needle = q.trim()
+        all.filter { s ->
+            (tag.isEmpty() || s.tags.any { it.equals(tag, true) }) &&
+                (needle.isEmpty() || s.title.contains(needle, true) || s.place.contains(needle, true))
+        }
+    }
+    val nowId = Playback.current?.takeIf { it.isLive }?.id
+
+    if (all.isEmpty()) {
+        Center { Text("The station list could not be read.", textAlign = TextAlign.Center) }
+        return
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = q,
+            onValueChange = { q = it },
+            singleLine = true,
+            label = { Text("Search ${all.size} stations") },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            item(key = "all") { PillButton("All", tag.isEmpty()) { tag = "" } }
+            items(tags, key = { it }) { t -> PillButton(t, tag.equals(t, true)) { tag = if (tag.equals(t, true)) "" else t } }
+        }
+        Text(
+            if (shown.size == all.size) "${all.size} live stations" else "${shown.size} of ${all.size} stations",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+        )
+        if (shown.isEmpty()) {
+            Center { Text("No station matches.", textAlign = TextAlign.Center) }
+        } else {
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(shown, key = { it.id }) { s ->
+                    val on = nowId == s.id
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { Playback.playLive(s.toEpisode()) }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        GenreArt(s.artGenre, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                s.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                (listOf(s.place) + s.tags.take(2)).joinToString(" · "),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (on) {
+                            Icon(
+                                if (Playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                if (Playback.isPlaying) "Playing, tap to pause" else "Paused, tap to play",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+/** The small icon (with a short name) that shows where the audio now playing comes from. */
+@Composable
+fun SourceBadge(src: AudioSource) {
+    if (src == AudioSource.NONE) return
+    val res = when (src) {
+        AudioSource.RADIOECHOES -> R.drawable.ic_src_echo
+        AudioSource.ARCHIVE -> R.drawable.ic_src_archive
+        else -> R.drawable.ic_src_live
+    }
+    val label = when (src) {
+        AudioSource.RADIOECHOES -> "RadioEchoes"
+        AudioSource.ARCHIVE -> "Internet Archive"
+        else -> "Live station"
+    }
+    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            painterResource(res), contentDescription = "Playing from $label",
+            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

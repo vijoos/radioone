@@ -27,6 +27,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Where the audio that is playing right now comes from (shown as a small icon in the play window). */
+enum class AudioSource { NONE, RADIOECHOES, ARCHIVE, LIVE }
+
 /** The app's remote control for the background player. */
 object Playback {
     private var controller: MediaController? = null
@@ -48,6 +51,10 @@ object Playback {
     var speed by mutableFloatStateOf(1f)
         private set
     var queueIndex by mutableIntStateOf(0)
+        private set
+
+    /** Where the audio now playing comes from; follows a fail-over to the other website. */
+    var source by mutableStateOf(AudioSource.NONE)
         private set
     val queue = mutableStateListOf<Episode>()
 
@@ -90,13 +97,17 @@ object Playback {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED) {
-                current?.let { Store.markFinished(it.id) }
+                current?.let { if (!it.isLive) Store.markFinished(it.id) }
                 sleepAtEnd = false
             }
         }
 
         override fun onPlayerError(error: PlaybackException) {
             current?.let { if (it.id > 0) Site.forgetMp3(it.id) }
+            if (current?.isLive == true) {
+                message = "This station isn't responding right now. Try another one."
+                return
+            }
             if (tryNextSource()) return
             message = "Can't play this one right now (" + (error.cause?.message ?: error.errorCodeName) + ")"
         }
@@ -128,6 +139,7 @@ object Playback {
         val pos = c.currentPosition
         val item = c.getMediaItemAt(idx).buildUpon().setUri(ep.alts[n - 1]).build()
         c.replaceMediaItem(idx, item)
+        source = sourceOf(ep, item.localConfiguration?.uri)
         c.seekTo(idx, pos)
         c.prepare()
         c.play()
@@ -179,17 +191,32 @@ object Playback {
         )
     }
 
+    /** Works out the source from the address being played (a website episode, an Archive file or a live station). */
+    private fun sourceOf(ep: Episode?, uri: Uri?): AudioSource {
+        if (ep != null && ep.isLive) return AudioSource.LIVE
+        if (uri == null) return AudioSource.NONE
+        val host = uri.host.orEmpty().lowercase()
+        return when {
+            uri.scheme == "re" -> AudioSource.RADIOECHOES
+            host == "archive.org" || host.endsWith(".archive.org") -> AudioSource.ARCHIVE
+            host == "radioechoes.com" || host.endsWith(".radioechoes.com") -> AudioSource.RADIOECHOES
+            else -> AudioSource.NONE
+        }
+    }
+
     private fun applyItem(item: MediaItem?) {
         if (item == null) {
             hasMedia = false
             current = null
+            source = AudioSource.NONE
             return
         }
         if (item.mediaId.toIntOrNull() == null) return
         val ep = episodeOf(item)
         current = ep
         hasMedia = true
-        Store.addHistory(ep)
+        source = sourceOf(ep, item.localConfiguration?.uri)
+        if (!ep.isLive) Store.addHistory(ep)
     }
 
     private fun refreshQueue(c: MediaController) {
@@ -212,16 +239,18 @@ object Playback {
             if (bytes != null) md.setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
             else defaultArt?.invoke(this)?.let { md.setArtworkUri(it) }
         }
-        return MediaItem.Builder()
+        val b = MediaItem.Builder()
             .setMediaId(id.toString())
             .setUri(if (url.isNotBlank()) url else "re://episode/$id")
-            .setMimeType(MimeTypes.AUDIO_MPEG)
             .setMediaMetadata(md.build())
-            .build()
+        // Recorded episodes are MP3 files; a live station's format is left for the player to work out.
+        if (!isLive) b.setMimeType(MimeTypes.AUDIO_MPEG)
+        return b.build()
     }
 
     /** Plays [list] starting at [startIndex]; tapping the episode that is already playing pauses/resumes it. */
     fun play(list: List<Episode>, startIndex: Int) {
+        list.getOrNull(startIndex)?.let { if (it.isLive) { playLive(it); return } }
         val c = controller
         if (c == null) {
             pending = { play(list, startIndex) }
@@ -238,6 +267,27 @@ object Playback {
         val window = list.drop(startIndex).take(100)
         window.forEach { queueMap[it.id] = it }
         c.setMediaItems(window.map { it.toMediaItem() }, 0, Store.position(first.id))
+        c.prepare()
+        c.play()
+    }
+
+    /** Tunes in a live station; tapping the one that is already playing pauses/resumes it. */
+    fun playLive(ep: Episode) {
+        val c = controller
+        if (c == null) {
+            pending = { playLive(ep) }
+            return
+        }
+        if (current?.id == ep.id && hasMedia) {
+            toggle()
+            return
+        }
+        channelMode = false
+        artFor = null
+        tried.clear()
+        queueMap[ep.id] = ep
+        c.setPlaybackParameters(PlaybackParameters(1f))
+        c.setMediaItem(ep.toMediaItem())
         c.prepare()
         c.play()
     }
@@ -347,6 +397,7 @@ object Playback {
         }
         hasMedia = false
         current = null
+        source = AudioSource.NONE
         isPlaying = false
         sleepAtEnd = false
         channelMode = false
@@ -355,6 +406,7 @@ object Playback {
     private fun saveProgress(c: MediaController) {
         if (channelMode) return
         val ep = current ?: return
+        if (ep.isLive) return
         Store.savePosition(ep.id, c.currentPosition, c.duration.let { if (it == C.TIME_UNSET) 0L else it })
     }
 
