@@ -216,6 +216,28 @@ def series_meta(e):
     return {"name": name, "also": names[1:], "re": (e.get("re") if isinstance(e, dict) else None)}
 
 
+def series_covers(cfg, catalog):
+    """One real cover per series: the picture used by most of its Archive items (all spellings of the name point to it)."""
+    found = {}
+    for lst in catalog.values():
+        for x in lst:
+            if x.get("p"):
+                found.setdefault(x["s"], []).append(x["p"])
+    covers, missing = {}, []
+    for spec in cfg.values():
+        for e in spec["series"]:
+            series, queries, names = entry(e)
+            ps = found.get(series)
+            if not ps:
+                missing.append(series)
+                continue
+            best = sorted(set(ps), key=lambda p: (-ps.count(p), p))[0]
+            extra = [e["re"]] if isinstance(e, dict) and e.get("re") else []
+            for n in names + extra:
+                covers.setdefault(n, best)
+    return covers, missing
+
+
 def candidates(configured):
     qs = urllib.parse.urlencode([("q", "collection:oldtimeradio"), ("fl[]", "identifier"), ("fl[]", "title"),
                                  ("fl[]", "downloads"), ("sort[]", "downloads desc"), ("rows", 100), ("output", "json")])
@@ -296,6 +318,7 @@ def main():
             time.sleep(0.3)
         lines += ["", "Channel total: %d episodes" % len(catalog[ch]), ""]
     dead = check_links(catalog) if LINK_CHECK else {}
+    covers, no_cover = series_covers(cfg, catalog)
     breaks = station_breaks()
     total = sum(len(v) for v in catalog.values())
     head = ["# Catalog report", "",
@@ -305,7 +328,10 @@ def main():
                                                               pct(tot["tag"], tot["eps"])),
             "", "Series marked CHECK need a different search query in channels.json.", ""]
     head.insert(2, "Archive cover images: %d episodes belong to an item with an original cover image." % sum(1 for l in catalog.values() for x in l if "p" in x))
-    tail = ["## Dead links removed", ""] + (["- %s: %d" % kv for kv in dead.items()] or ["- none"])
+    n_series = sum(len(v["series"]) for v in cfg.values())
+    head.insert(3, "Series covers: %d of %d configured series have a real cover image from the Archive (the app shows genre artwork for the rest)." % (n_series - len(no_cover), n_series))
+    tail = ["## Series without a cover image", ""] + (["- " + x for x in no_cover] or ["- none"]) + [""]
+    tail += ["## Dead links removed", ""] + (["- %s: %d" % kv for kv in dead.items()] or ["- none"])
     tail += ["", "## Sample parsed results (title | air date | episode no.)", ""]
     tail += ["- %s: %s" % (s, " ;; ".join(v)) for s, v in shown.items()]
     tail += ["", "## Station breaks", "", "- %d short clips found (needs at least a few for the setting to do anything)" % len(breaks)]
@@ -316,7 +342,7 @@ def main():
     out = {"built": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "meta": [{"key": k, "name": v["name"], "color": v["color"], "icon": v.get("icon", "radio"),
                      "series": [series_meta(e) for e in v["series"]]} for k, v in cfg.items()],
-           "breaks": breaks, "channels": catalog}
+           "breaks": breaks, "covers": covers, "channels": catalog}
     os.makedirs("app/src/main/assets", exist_ok=True)
     for p in ("app/src/main/assets/catalog.json", "catalog.json"):
         with open(p, "w") as f:

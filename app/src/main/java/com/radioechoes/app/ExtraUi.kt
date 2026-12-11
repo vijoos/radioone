@@ -81,6 +81,7 @@ fun HomeScreen() {
             }
         }
         item(key = "radio") { HomeRadioCard(app) }
+        item(key = "live") { HomeLiveCard(app) }
 
         if (cont.isNotEmpty()) {
             item(key = "c-title") { SectionTitle("Continue listening", "Clear all") { Store.clearAllResume() } }
@@ -94,16 +95,24 @@ fun HomeScreen() {
         }
 
         item(key = "t-title") { SectionTitle("On this day in radio", "See all") { Nav.push(Screen.OnThisDay) } }
-        item(key = "t-row") {
-            when (val t = today) {
-                is Load.Loading -> Spinner()
-                is Load.Err -> ErrorBox(t.msg)
-                is Load.Ok -> LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val eps = t.v.episodes.take(12)
-                    itemsIndexed(eps, key = { _, e -> "t" + e.id }) { i, e -> EpisodeBox(e, eps, i) }
+        when (val t = today) {
+            is Load.Loading -> item(key = "t-load") { Spinner() }
+            is Load.Err -> item(key = "t-err") { ErrorBox(t.msg) }
+            is Load.Ok -> {
+                val eps = t.v.episodes.take(6)
+                if (eps.isEmpty()) {
+                    item(key = "t-none") {
+                        Text(
+                            "Nothing is listed for today's date.",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
+                itemsIndexed(eps, key = { _, ep -> "t" + ep.id }) { i, ep -> OnThisDayRow(ep, eps, i) }
             }
         }
+        item(key = "bottom") { Spacer(Modifier.padding(8.dp)) }
     }
 }
 
@@ -137,7 +146,92 @@ fun HomeRadioCard(app: Context) {
     }
 }
 
-/** A square card with the show's artwork, used for Continue listening and On this day. */
+/** The last live station with one button to tune in (or a way into the station list if none was played yet). */
+@Composable
+fun HomeLiveCard(app: Context) {
+    remember {
+        LiveStations.load(app)
+        RadioTab.init(app)
+        0
+    }
+    val st = LiveStations.all.firstOrNull { it.url == RadioTab.lastLiveUrl }
+    val playing = st != null && Playback.current?.id == st.id && Playback.isPlaying
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painterResource(R.drawable.ic_src_live), contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp)
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("LIVE RADIO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text(
+                    st?.title ?: "Live stations",
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Text(
+                    if (st != null) (if (playing) "On air now" else "Your last station") else "${LiveStations.all.size} stations to choose from",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+            Button(onClick = {
+                if (st != null) {
+                    Playback.playLive(st.toEpisode())
+                } else {
+                    RadioTab.choose(app, true)
+                    Nav.tab(Screen.Radio)
+                }
+            }) {
+                if (st != null) {
+                    Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null)
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(if (st == null) "Browse" else if (playing) "Pause" else "Tune in")
+            }
+        }
+    }
+}
+
+/** One of today's "On this day" shows as a rounded row: picture, title, series and date, and a play button. */
+@Composable
+fun OnThisDayRow(ep: Episode, queue: List<Episode>, index: Int) {
+    val playing = Playback.current?.id == ep.id
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable { Playback.play(queue, index) }
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        EpisodeArt(ep, Modifier.size(60.dp).clip(RoundedCornerShape(12.dp)))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                ep.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+                color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                ep.subtitle(), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Icon(
+            if (playing && Playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            if (playing && Playback.isPlaying) "Pause" else "Play",
+            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp)
+        )
+    }
+}
+
+/** A square card with the show's artwork, used for Continue listening. */
 @Composable
 fun EpisodeBox(ep: Episode, queue: List<Episode>, index: Int, onRemove: (() -> Unit)? = null) {
     val shape = RoundedCornerShape(16.dp)
@@ -273,6 +367,8 @@ fun SeriesTab() {
                         Modifier.fillMaxWidth().clickable { Nav.push(Screen.SeriesEps(s.name)) }.padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        SeriesArt(s.name, s.genres.firstOrNull().orEmpty(), Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)))
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(s.name, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(s.genres.joinToString(", "), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

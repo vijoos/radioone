@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Search
@@ -274,8 +275,8 @@ object Nav {
 private class NavTab(val screen: Screen, val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    NavTab(Screen.Home, "Home", Icons.Filled.Radio),
-    NavTab(Screen.Radio, "Radio", Icons.Filled.Tune),
+    NavTab(Screen.Home, "Home", Icons.Filled.Home),
+    NavTab(Screen.Radio, "Radio", Icons.Filled.Radio),
     NavTab(Screen.Browse, "Browse", Icons.Filled.GridView),
     NavTab(Screen.Search, "Search", Icons.Filled.Search),
     NavTab(Screen.Library, "Library", Icons.Filled.LibraryMusic)
@@ -1108,7 +1109,7 @@ fun SettingsScreen() {
         BackupSection()
         SectionTitle("About")
         Text(
-            "A personal, unofficial app for listening to RadioEchoes.com. All shows and audio come from the website, so please support the site if you can.",
+            "A personal, unofficial app for listening to old time radio. Episodes come from the Internet Archive and RadioEchoes.com, and live stations stream directly from their own broadcasters. Please support RadioEchoes.com if you can.",
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

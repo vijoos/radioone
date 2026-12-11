@@ -46,12 +46,22 @@ import androidx.compose.ui.unit.dp
 /** Remembers which side of the Radio tab was open last: the live stations or your own channels. */
 object RadioTab {
     var live by mutableStateOf(true)
+
+    /** The address of the live station played last (shown as a card on Home). */
+    var lastLiveUrl by mutableStateOf("")
     private var loaded = false
 
     fun init(ctx: Context) {
         if (loaded) return
         loaded = true
-        live = ctx.getSharedPreferences("channels", Context.MODE_PRIVATE).getBoolean("radio_live", true)
+        val sp = ctx.getSharedPreferences("channels", Context.MODE_PRIVATE)
+        live = sp.getBoolean("radio_live", true)
+        lastLiveUrl = sp.getString("last_live", "").orEmpty()
+    }
+
+    fun rememberLive(ctx: Context, url: String) {
+        lastLiveUrl = url
+        ctx.getSharedPreferences("channels", Context.MODE_PRIVATE).edit().putString("last_live", url).apply()
     }
 
     fun choose(ctx: Context, liveSide: Boolean) {
@@ -116,6 +126,7 @@ private fun PillButton(label: String, on: Boolean, modifier: Modifier = Modifier
 
 @Composable
 private fun LiveStationsList() {
+    val ctx = LocalContext.current.applicationContext
     val all = LiveStations.all
     var q by rememberSaveable { mutableStateOf("") }
     var tag by rememberSaveable { mutableStateOf("") }
@@ -164,7 +175,10 @@ private fun LiveStationsList() {
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .clickable { Playback.playLive(s.toEpisode()) }
+                            .clickable {
+                                RadioTab.rememberLive(ctx, s.url)
+                                Playback.playLive(s.toEpisode())
+                            }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

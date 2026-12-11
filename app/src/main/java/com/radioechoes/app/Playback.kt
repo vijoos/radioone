@@ -232,8 +232,9 @@ object Playback {
             .setTitle(title)
             .setArtist(series.ifBlank { "RadioEchoes" })
             .setAlbumTitle(date)
-        if (art.isNotBlank()) {
-            md.setArtworkUri(Uri.parse(art))
+        val pic = Art.artOf(this)
+        if (pic.isNotBlank()) {
+            md.setArtworkUri(Uri.parse(pic))
         } else {
             val bytes = artFor?.invoke(this)
             if (bytes != null) md.setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)

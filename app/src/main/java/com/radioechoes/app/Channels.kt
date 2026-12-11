@@ -214,6 +214,12 @@ object Channels {
             builtTag = js.optString("built", "0").filter { it.isLetterOrDigit() }
             val meta = js.optJSONArray("meta")
             val chs = js.getJSONObject("channels")
+            val cv = js.optJSONObject("covers")
+            if (cv != null) {
+                val found = HashMap<String, String>()
+                for (k in cv.keys()) found[SiteMerge.norm(k)] = cv.getString(k)
+                main.post { Art.covers = found }
+            }
             val list = ArrayList<Station>()
             val everything = ArrayList<Episode>()
             if (meta != null) {

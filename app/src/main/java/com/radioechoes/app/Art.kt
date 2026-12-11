@@ -13,6 +13,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,8 +105,30 @@ object Art {
         else -> Color(0xFF5E6B73) to Color(0xFF30383D)
     }
 
-    /** The genre of an episode; if it does not say, look the show up in the website's series list. */
-    fun genreOf(ep: Episode): String = key(ep.genre.ifBlank { SeriesDirectory.genreOf(ep.series).orEmpty() })
+    /** Real series covers found on the Internet Archive (series name, simplified -> "item/file"), from the catalog. */
+    var covers by mutableStateOf<Map<String, String>>(emptyMap())
+
+    /** The address of a series' real cover picture, or "" when none was found. */
+    fun coverFor(series: String): String {
+        if (series.isBlank()) return ""
+        val p = covers[SiteMerge.norm(series)] ?: return ""
+        return "https://archive.org/download/$p"
+    }
+
+    /** The picture address for an episode: its own cover if it has one, otherwise its series' cover, otherwise "". */
+    fun artOf(ep: Episode): String = ep.art.ifBlank { coverFor(ep.series) }
+
+    /**
+     * The genre of an episode. If the episode's own genre is missing or not one we know, the show is looked up in
+     * the website's series list (which fills in a moment after the app opens).
+     */
+    fun genreOf(ep: Episode): String {
+        val own = ep.genre.trim()
+        val direct = key(own)
+        if (own.isNotEmpty() && (direct != "Miscellaneous" || own.equals("Miscellaneous", true))) return direct
+        val fromSeries = SeriesDirectory.genreOf(ep.series)
+        return if (fromSeries != null) key(fromSeries) else direct
+    }
 
     /** A small picture file for the lock screen and notification, made once per genre. */
     fun fileUri(ctx: Context, key: String): Uri? = try {
@@ -149,12 +175,31 @@ fun GenreArt(genre: String, modifier: Modifier = Modifier, iconFraction: Float =
 @Composable
 fun EpisodeArt(ep: Episode, modifier: Modifier = Modifier) {
     val genre = Art.genreOf(ep)
-    if (ep.art.isBlank()) {
+    val pic = Art.artOf(ep)
+    if (pic.isBlank()) {
         GenreArt(genre, modifier)
         return
     }
     SubcomposeAsyncImage(
-        model = ep.art,
+        model = pic,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier,
+        loading = { GenreArt(genre, Modifier.fillMaxSize()) },
+        error = { GenreArt(genre, Modifier.fillMaxSize()) }
+    )
+}
+
+/** A series' real cover from the Internet Archive when one was found, otherwise the genre artwork. */
+@Composable
+fun SeriesArt(series: String, genre: String, modifier: Modifier = Modifier) {
+    val pic = Art.coverFor(series)
+    if (pic.isBlank()) {
+        GenreArt(genre, modifier)
+        return
+    }
+    SubcomposeAsyncImage(
+        model = pic,
         contentDescription = null,
         contentScale = ContentScale.Crop,
         modifier = modifier,
@@ -171,7 +216,14 @@ object SeriesDirectory {
     private var list: List<SeriesEntry>? = null
     private val byNorm = HashMap<String, SeriesEntry>()
 
-    fun genreOf(series: String): String? = byNorm[SiteMerge.norm(series)]?.genres?.firstOrNull()
+    /** Goes up when the list has been read, so screens showing artwork redraw with the right genre. */
+    var loadedTick by mutableIntStateOf(0)
+        private set
+
+    fun genreOf(series: String): String? {
+        if (loadedTick < 0) return null
+        return byNorm[SiteMerge.norm(series)]?.genres?.firstOrNull()
+    }
 
     suspend fun load(): List<SeriesEntry> = lock.withLock {
         list?.let { return@withLock it }
@@ -193,6 +245,7 @@ object SeriesDirectory {
         if (out.isNotEmpty()) {
             list = out
             out.forEach { byNorm[SiteMerge.norm(it.name)] = it }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { loadedTick++ }
         }
         out
     }

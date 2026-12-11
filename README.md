@@ -28,3 +28,7 @@ The old Channels tab is now **Radio**. A toggle at the top switches between **Li
 `app/src/main/assets/stations.csv`) and **My channels** (your channels from the Internet Archive and RadioEchoes).
 The play window shows a small icon for where the audio comes from: RadioEchoes, Internet Archive, or a live station.
 To add or remove live stations, edit `stations.csv` (columns: title, location, location2, country, genres, stream_url, image_url).
+
+## Version 1.8: Home and covers
+Home now has a live-station card and "On this day" as a vertical list. The catalog builder picks one real cover per
+series from the Internet Archive (see `catalog_report.md`, line "Series covers"); series without one show genre artwork.
