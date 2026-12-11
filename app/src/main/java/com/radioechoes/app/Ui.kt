@@ -257,6 +257,8 @@ sealed class Screen {
     object Settings : Screen()
     data class Genre(val name: String) : Screen()
     data class Season(val key: String) : Screen()
+    data class ArchiveItemPage(val identifier: String, val title: String) : Screen()
+    data class ArchiveSearch(val query: String) : Screen()
     data class SeriesEps(val name: String) : Screen()
     data class Collection(val slug: String, val title: String) : Screen()
     data class Playlist(val name: String) : Screen()
@@ -654,11 +656,20 @@ fun ScreenHost(s: Screen) {
         is Screen.OnThisDay -> PageScreen("On this day in radio", Site.onThisDayUrl())
         is Screen.Genre -> GenreScreen(s.name)
         is Screen.Season -> SeasonScreen(s.key)
+        is Screen.ArchiveItemPage -> ArchiveItemScreen(s.identifier, s.title)
+        is Screen.ArchiveSearch -> ArchiveSearchScreen(s.query)
         is Screen.Playlist -> PlaylistScreen(s.name)
         is Screen.SeriesEps -> PageScreen(
             s.name, Site.seriesUrl(s.name), defaultSeries = s.name,
             extra = {
                 val fav = Store.favSeries.contains(s.name)
+                IconButton(onClick = { Nav.push(Screen.ArchiveSearch(s.name)) }) {
+                    Icon(
+                        painterResource(R.drawable.ic_src_archive),
+                        "Look for this show on the Internet Archive",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 IconButton(onClick = { Store.toggleFavSeries(s.name) }) {
                     Icon(
                         if (fav) Icons.Filled.Star else Icons.Filled.StarBorder,
@@ -879,6 +890,7 @@ fun BackupSection() {
 fun SearchScreen() {
     var text by rememberSaveable { mutableStateOf("") }
     var submitted by rememberSaveable { mutableStateOf("") }
+    var mode by rememberSaveable { mutableStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         Header("Search")
         OutlinedTextField(
@@ -893,8 +905,23 @@ fun SearchScreen() {
             },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            PillButton("All", mode == 0) { mode = 0 }
+            PillButton("RadioEchoes", mode == 1) { mode = 1 }
+            PillButton("Internet Archive", mode == 2) { mode = 2 }
+        }
         if (submitted.isNotBlank()) {
-            SearchResults(submitted)
+            when (mode) {
+                1 -> SearchResults(submitted)
+                2 -> ArchiveResults(submitted)
+                else -> Column(Modifier.fillMaxSize()) {
+                    ArchiveStrip(submitted) { mode = 2 }
+                    Box(Modifier.weight(1f)) { SearchResults(submitted) }
+                }
+            }
         } else {
             Center { Text("Type a name above, for example “Lone Ranger”.", textAlign = TextAlign.Center) }
         }

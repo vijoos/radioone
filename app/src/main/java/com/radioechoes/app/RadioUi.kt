@@ -105,7 +105,7 @@ private fun RadioToggle() {
 
 /** A rounded label that is filled when selected; used for the toggle and the genre filter. */
 @Composable
-private fun PillButton(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun PillButton(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         modifier
             .clip(RoundedCornerShape(20.dp))

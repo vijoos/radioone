@@ -113,6 +113,15 @@ object Site {
         }
     }
 
+    /** Fetches any address as plain text (used for the Internet Archive). No saved copy is kept. */
+    fun rawGet(url: String): String {
+        val req = Request.Builder().url(url).header("User-Agent", UA).build()
+        return client.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("The Internet Archive answered with error ${r.code}")
+            r.body?.string() ?: throw IOException("The Internet Archive sent an empty answer")
+        }
+    }
+
     suspend fun loadPage(url: String, defaultSeries: String?, seriesAreItems: Boolean, ttlMinutes: Int = 30): Page =
         withContext(Dispatchers.IO) {
             val doc = Jsoup.parse(getHtml(url, ttlMinutes = ttlMinutes), url)

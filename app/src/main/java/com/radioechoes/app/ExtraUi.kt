@@ -362,20 +362,35 @@ fun SeriesTab() {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
         )
         LoadView(dir) { all ->
-            val shown = remember(all, q) { if (q.isBlank()) all else all.filter { it.name.contains(q, ignoreCase = true) } }
+            val ctx = LocalContext.current.applicationContext
+            remember {
+                ArchiveIndex.load(ctx)
+                0
+            }
+            val merged = remember(all, ArchiveIndex.shows) { ArchiveParse.mergeSeries(all, ArchiveIndex.shows) { SiteMerge.norm(it) } }
+            val shown = remember(merged, q) { if (q.isBlank()) merged else merged.filter { it.name.contains(q, ignoreCase = true) } }
             LazyColumn(Modifier.fillMaxSize()) {
                 items(shown, key = { it.name }) { s ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { Nav.push(Screen.SeriesEps(s.name)) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { Nav.push(if (s.onSite) Screen.SeriesEps(s.name) else Screen.ArchiveSearch(s.name)) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         SeriesArt(s.name, s.genres.firstOrNull().orEmpty(), Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(s.name, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(s.genres.joinToString(", "), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                listOf(s.genres.joinToString(", "), s.availability()).filter { it.isNotBlank() }.joinToString(" · "),
+                                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Text("%,d".format(s.count), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            if (s.onSite) "%,d".format(s.siteCount) else "${s.archiveItems} items",
+                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                 }
