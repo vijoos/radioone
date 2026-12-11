@@ -32,3 +32,13 @@ To add or remove live stations, edit `stations.csv` (columns: title, location, l
 ## Version 1.8: Home and covers
 Home now has a live-station card and "On this day" as a vertical list. The catalog builder picks one real cover per
 series from the Internet Archive (see `catalog_report.md`, line "Series covers"); series without one show genre artwork.
+
+## Version 1.9: seasons, now playing, new genre covers
+Illustrated genre covers (res/drawable-nodpi). Home shows a Christmas card in December and a Halloween card in October.
+Live stations show what is on air when the station sends it. The build also writes `series_index_report.md`
+(shows found in the Internet Archive collection); the app does not use it yet.
+
+## Version 2.0: Internet Archive in Browse and Search
+Search can look at RadioEchoes, the Internet Archive, or both. The Series tab lists shows from both sources and says
+where each is available. The build writes `series_index_report.md` and gives the app a list of Archive shows
+(`app/src/main/assets/series_index.json`; the repository ships an empty one so the app works without it).
