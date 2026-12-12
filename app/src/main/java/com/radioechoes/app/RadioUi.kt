@@ -23,9 +23,11 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -159,12 +161,48 @@ private fun LiveStationsList() {
             item(key = "all") { PillButton("All", tag.isEmpty()) { tag = "" } }
             items(tags, key = { it }) { t -> PillButton(t, tag.equals(t, true)) { tag = if (tag.equals(t, true)) "" else t } }
         }
-        Text(
-            if (shown.size == all.size) "${all.size} live stations" else "${shown.size} of ${all.size} stations",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (StationCheck.running) {
+                    "Checking… ${StationCheck.done} of ${StationCheck.total}"
+                } else if (shown.size == all.size) {
+                    "${all.size} live stations, ${all.count { it.standby }} on standby"
+                } else {
+                    "${shown.size} of ${all.size} stations"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            if (StationCheck.running) {
+                TextButton(onClick = { StationCheck.cancel() }) { Text("Stop") }
+            } else {
+                TextButton(onClick = { StationCheck.start() }) { Text("Check stations") }
+            }
+        }
+        if (StationCheck.running && StationCheck.total > 0) {
+            LinearProgressIndicator(
+                progress = { StationCheck.done.toFloat() / StationCheck.total },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            )
+        }
+        if (!StationCheck.running && LiveStations.savedResults > 0) {
+            TextButton(
+                onClick = { LiveStations.clearResults() },
+                modifier = Modifier.padding(horizontal = 8.dp)
+            ) { Text("Clear check results (${LiveStations.savedResults} changed)") }
+        }
+        StationCheck.lastSummary?.let { msg ->
+            Text(
+                msg,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+            )
+        }
         if (shown.isEmpty()) {
             Center { Text("No station matches.", textAlign = TextAlign.Center) }
         } else {

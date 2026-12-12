@@ -10,7 +10,7 @@ const val LIVE_ID_BASE = -1_500_000_000
 const val LIVE_ID_MIN = -1_540_000_000
 const val LIVE_ID_MAX = -1_500_000_000
 
-class LiveStation(
+data class LiveStation(
     val title: String,
     /** Where it comes from, e.g. "Chicago, United States", or "Internet only". */
     val place: String,
@@ -18,7 +18,7 @@ class LiveStation(
     val url: String,
     /** One of the app's genre artworks (see Art.KEYS). */
     val artGenre: String,
-    /** True for a station that was not responding when last checked: kept, shown greyed at the end, skipped by auto-skip. */
+    /** True for a station that was not responding when last checked: kept, shown greyed at the end of the list. */
     val standby: Boolean = false
 ) {
     /** The same address always gives the same id, so a station keeps its id when the list changes. */
@@ -151,6 +151,17 @@ object LiveParse {
         return usable[Math.floorMod(i + (if (step >= 0) 1 else -1), usable.size)]
     }
 
+    /**
+     * The very next station after [currentId] in the list as it is shown (working stations first, then standby),
+     * grey or not, wrapping round, passing over only stations already in [tried]. Null when none is left.
+     */
+    fun nextInList(all: List<LiveStation>, currentId: Int?, tried: Set<Int>): LiveStation? {
+        if (all.isEmpty()) return null
+        val pos = all.indexOfFirst { it.id == currentId }
+        val ordered = if (pos >= 0) all.drop(pos + 1) + all.take(pos) else all
+        return ordered.firstOrNull { it.id !in tried && it.id != currentId }
+    }
+
     private val NOT_A_TITLE = setOf("unknown", "n/a", "no title", "untitled", "null", "live", "streaming", "advert", "advertisement")
 
     /**
@@ -164,6 +175,25 @@ object LiveParse {
         if (low == stationName.trim().lowercase() || low in NOT_A_TITLE) return ""
         return if (t.length > 120) t.take(120).trimEnd() + "…" else t
     }
+
+    /**
+     * Decides from the start of a stream's answer whether a station is responding: it must send some audio
+     * (not a web page or an error), or be an HLS playlist.
+     */
+    fun looksAlive(contentType: String?, head: ByteArray, length: Int = head.size): Boolean {
+        val ct = contentType.orEmpty().lowercase()
+        val start = String(head, 0, minOf(length, 16), Charsets.ISO_8859_1)
+        if (start.startsWith("#EXTM3U")) return true
+        if (ct.startsWith("text/") || ct.contains("html") || ct.contains("json") || ct.contains("xml")) return false
+        return length >= 512
+    }
+
+    /** The station list with saved check results applied (url -> true = responds, false = not responding), re-sorted. */
+    fun withHealth(base: List<LiveStation>, health: Map<String, Boolean>): List<LiveStation> =
+        base.map { s ->
+            val ok = health[s.url]
+            if (ok == null || ok == !s.standby) s else s.copy(standby = !ok)
+        }.sortedWith(compareBy<LiveStation>({ it.standby }, { it.title.lowercase() }))
 
     /** The genre words used by the stations, most common first, for the filter row. */
     fun tagCounts(list: List<LiveStation>): List<Pair<String, Int>> =

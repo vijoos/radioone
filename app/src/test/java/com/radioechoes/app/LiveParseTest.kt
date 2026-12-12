@@ -48,6 +48,42 @@ class LiveParseTest {
     }
 
     @Test
+    fun autoSkip_stepsThroughTheListGreyOrNot() {
+        val list = LiveParse.parse(stationsText())
+        val firstGrey = list.first { it.standby }
+        val lastWorking = list.last { !it.standby }
+        // from the last working station the very next one is the first grey station
+        assertEquals(firstGrey.id, LiveParse.nextInList(list, lastWorking.id, emptySet())!!.id)
+        // a grey station steps to the next grey station, not over them
+        val greys = list.filter { it.standby }
+        assertEquals(greys[1].id, LiveParse.nextInList(list, greys[0].id, emptySet())!!.id)
+        // after the very last station it wraps to the first
+        assertEquals(list.first().id, LiveParse.nextInList(list, list.last().id, emptySet())!!.id)
+        // stations already tried are passed over; when all have been tried there is none left
+        assertEquals(greys[2].id, LiveParse.nextInList(list, greys[0].id, setOf(greys[1].id))!!.id)
+        assertNull(LiveParse.nextInList(list, list[0].id, list.map { it.id }.toSet()))
+    }
+
+    @Test
+    fun stationCheck_judgesAnswersAndSavedResultsMoveStations() {
+        val audio = ByteArray(2000) { 1 }
+        assertTrue(LiveParse.looksAlive("audio/mpeg", audio))
+        assertTrue(LiveParse.looksAlive(null, audio))
+        assertFalse(LiveParse.looksAlive("text/html", audio))
+        assertFalse(LiveParse.looksAlive("audio/mpeg", ByteArray(100)))
+        assertTrue(LiveParse.looksAlive("application/vnd.apple.mpegurl", "#EXTM3U\n#EXT-X-VERSION:3".toByteArray()))
+        val csv = "title,location,country,genres,stream_url,status\n" +
+            "A,Internet Only,,Comedy,http://a/1,working\n" +
+            "B,Internet Only,,Comedy,http://b/1,standby\n" +
+            "C,Internet Only,,Comedy,http://c/1,working\n"
+        val base = LiveParse.parse(csv)
+        assertEquals(listOf("A", "C", "B"), base.map { it.title })
+        val after = LiveParse.withHealth(base, mapOf("http://b/1" to true, "http://a/1" to false))
+        assertEquals(listOf("B", "C", "A"), after.map { it.title })
+        assertEquals(listOf(false, false, true), after.map { it.standby })
+    }
+
+    @Test
     fun statusColumn_marksStandbyAndDropsDuplicates() {
         val csv = "title,location,country,genres,stream_url,status\n" +
             "A,Internet Only,,Comedy,http://a/1,working\n" +

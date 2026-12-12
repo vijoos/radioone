@@ -32,6 +32,12 @@ object RecordingCore {
         return "${clean}_$stamp.$ext"
     }
 
+    /** Seconds as a clock: 23:41, or 1:02:03 for an hour or more. */
+    fun clock(seconds: Long): String {
+        val s = maxOf(0L, seconds)
+        return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+    }
+
     /** What to show for a recording: "Antioch OTR" and a readable time, taken back from the file name. */
     fun titleFromFileName(name: String): Pair<String, String> {
         val m = Regex("^(.*)_(\\d{4})-(\\d{2})-(\\d{2})_(\\d{2})(\\d{2})\\.[A-Za-z0-9]+$").find(name)

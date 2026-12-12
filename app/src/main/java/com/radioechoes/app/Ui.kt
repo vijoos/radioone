@@ -81,7 +81,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -940,9 +939,11 @@ fun LibraryScreen() {
         Header("Library") {
             IconButton(onClick = { Nav.push(Screen.Settings) }) { Icon(Icons.Filled.Settings, "Settings") }
         }
-        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
+        TabRow(selectedTabIndex = tab) {
             listOf("Favorites", "Downloads", "Playlists", "History", "Recordings").forEachIndexed { i, name ->
-                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(name, maxLines = 1) })
+                Tab(selected = tab == i, onClick = { tab = i }) {
+                    Text(name, maxLines = 1, softWrap = false, fontSize = 12.sp, modifier = Modifier.padding(vertical = 14.dp))
+                }
             }
         }
         when (tab) {

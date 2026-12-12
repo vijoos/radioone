@@ -1,7 +1,10 @@
 package com.radioechoes.app
 
 import android.widget.Toast
+import android.content.Intent
 import androidx.compose.foundation.clickable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +16,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -27,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,8 +42,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val RecordRed = Color(0xFFE5484D)
 
@@ -94,6 +104,26 @@ fun RecordingsTab() {
     val eps = remember(files) { files.map { Recorder.episodeOf(it) } }
     var confirm by remember { mutableStateOf<File?>(null) }
 
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf<File?>(null) }
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val src = saving
+        saving = null
+        if (uri != null && src != null) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    try {
+                        ctx.contentResolver.openOutputStream(uri)?.use { out -> src.inputStream().use { it.copyTo(out) } }
+                        true
+                    } catch (e: Exception) {
+                        false
+                    }
+                }
+                Toast.makeText(ctx, if (ok) "Saved a copy." else "The copy could not be saved.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     confirm?.let { f ->
         AlertDialog(
             onDismissRequest = { confirm = null },
@@ -101,8 +131,7 @@ fun RecordingsTab() {
             text = { Text("It will be removed from your phone.") },
             confirmButton = {
                 TextButton(onClick = {
-                    f.delete()
-                    Recorder.noteDeleted()
+                    Recorder.delete(f)
                     confirm = null
                 }) { Text("Delete") }
             },
@@ -133,6 +162,7 @@ fun RecordingsTab() {
         }
         itemsIndexed(files, key = { _, f -> f.name }) { i, f ->
             val (station, whenText) = RecordingCore.titleFromFileName(f.name)
+            val seconds by produceState<Long?>(null, f.name) { value = withContext(Dispatchers.IO) { Recorder.lengthSeconds(f) } }
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -143,11 +173,28 @@ fun RecordingsTab() {
                 Column(Modifier.weight(1f)) {
                     Text(station, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                     Text(
-                        listOf(whenText, "%.1f MB".format(f.length() / 1_000_000.0)).filter { it.isNotEmpty() }.joinToString("  ·  "),
+                        listOf(whenText, seconds?.let { RecordingCore.clock(it) }.orEmpty(), "%.1f MB".format(f.length() / 1_000_000.0))
+                            .filter { it.isNotEmpty() }.joinToString("  ·  "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                IconButton(onClick = {
+                    try {
+                        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+                        val send = Intent(Intent.ACTION_SEND)
+                            .setType("audio/*")
+                            .putExtra(Intent.EXTRA_STREAM, uri)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        ctx.startActivity(Intent.createChooser(send, "Share recording").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (e: Exception) {
+                        Toast.makeText(ctx, "This recording could not be shared.", Toast.LENGTH_LONG).show()
+                    }
+                }) { Icon(Icons.Filled.Share, "Share recording") }
+                IconButton(onClick = {
+                    saving = f
+                    saveLauncher.launch(f.name)
+                }) { Icon(Icons.Filled.SaveAlt, "Save a copy") }
                 IconButton(onClick = { confirm = f }) { Icon(Icons.Filled.Delete, "Delete recording") }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)

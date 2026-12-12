@@ -63,6 +63,14 @@ class IcyAndRecordingTest {
     }
 
     @Test
+    fun clock_showsMinutesAndHours() {
+        assertEquals("0:05", RecordingCore.clock(5))
+        assertEquals("23:41", RecordingCore.clock(23 * 60 + 41))
+        assertEquals("1:02:03", RecordingCore.clock(3723))
+        assertEquals("0:00", RecordingCore.clock(-4))
+    }
+
+    @Test
     fun copy_stopsWhenAskedOrWhenFull() {
         val src = ByteArray(100_000) { (it % 251).toByte() }
         val out = ByteArrayOutputStream()

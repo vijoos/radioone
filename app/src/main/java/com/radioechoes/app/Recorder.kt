@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -90,13 +91,38 @@ object Recorder {
         }
     }
 
-    fun noteDeleted() {
+    /** Deletes a recording (and the small note that holds its length). */
+    fun delete(f: File) {
+        f.delete()
+        File(f.path + ".len").delete()
         version++
+    }
+
+    /** How long a recording is, in seconds: from the note written when it was saved, else read from the audio file. */
+    fun lengthSeconds(f: File): Long? {
+        try {
+            val note = File(f.path + ".len")
+            if (note.exists()) note.readText().trim().toLongOrNull()?.let { return it }
+        } catch (e: Exception) {
+            // fall through to reading the file itself
+        }
+        return try {
+            val r = MediaMetadataRetriever()
+            try {
+                r.setDataSource(f.path)
+                r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.let { it / 1000 }
+            } finally {
+                r.release()
+            }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     /** Saved recordings, newest first. */
     fun list(ctx: Context): List<File> =
-        (dir(ctx).listFiles()?.filter { it.isFile && it.length() > 0 } ?: emptyList()).sortedByDescending { it.lastModified() }
+        (dir(ctx).listFiles()?.filter { it.isFile && it.length() > 0 && it.extension.lowercase() in setOf("mp3", "aac", "ogg") } ?: emptyList())
+            .sortedByDescending { it.lastModified() }
 
     /** A saved recording as something the player can play. */
     fun episodeOf(f: File): Episode {
@@ -232,6 +258,13 @@ class RecordingService : Service() {
             val f = file
             val saved = f != null && f.exists() && f.length() > 10_000
             if (f != null && f.exists() && !saved) f.delete()
+            if (saved && f != null) {
+                try {
+                    File(f.path + ".len").writeText(((System.currentTimeMillis() - Recorder.startedAt) / 1000).toString())
+                } catch (e: IOException) {
+                    // the length is then read from the audio file instead
+                }
+            }
             Recorder.call = null
             Recorder.finish(
                 when {

@@ -51,3 +51,8 @@ Archive searches ignore little words such as "the" and "of".
 Live stations: a standby list (not-responding stations greyed at the end), automatic skipping to the next working
 station, Previous/Next station buttons, "now playing" text, and recording ("record now", saved under Library >
 Recordings). Icon-only action row in the play window. The catalog builder reads more kinds of air dates.
+
+## Version 2.2
+Grey (standby) stations: tapping one that fails steps to the very next station in the list until one plays.
+"Check stations" tests every station and greys or restores them. Recordings show their length and can be shared or
+saved as a copy. The five Library tabs fit on screen.

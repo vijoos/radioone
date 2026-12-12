@@ -47,7 +47,7 @@ object Playback {
     private var npJob: Job? = null
     private var playerGaveTitle = false
     private const val LIVE_PATIENCE_MS = 15_000L
-    private const val MAX_LIVE_TRIES = 12
+    private const val MAX_LIVE_TRIES = 40
     private const val NP_FIRST_DELAY_MS = 12_000L
     private const val NP_POLL_MS = 30_000L
 
@@ -126,6 +126,7 @@ object Playback {
             if (playbackState == Player.STATE_READY && current?.isLive == true) {
                 liveTried.clear()
                 liveJob?.cancel()
+                current?.let { LiveStations.markResponding(it.url) }
             }
             if (playbackState == Player.STATE_ENDED) {
                 current?.let { if (!it.isLive) Store.markFinished(it.id) }
@@ -348,9 +349,15 @@ object Playback {
         val cur = current ?: return
         if (!cur.isLive) return
         liveTried.add(cur.id)
-        val next = LiveParse.nextStation(LiveStations.all, cur.id, 1, liveTried)
+        if (!LiveStations.online()) {
+            message = "There is no internet connection."
+            liveTried.clear()
+            return
+        }
+        // The very next station in the list, grey or not, until one plays.
+        val next = LiveParse.nextInList(LiveStations.all, cur.id, liveTried)
         if (next == null || liveTried.size >= MAX_LIVE_TRIES) {
-            message = "No live station is responding right now. Check your connection and try again."
+            message = "No live station is responding right now. Try again in a little while."
             liveTried.clear()
             return
         }
