@@ -42,3 +42,12 @@ Live stations show what is on air when the station sends it. The build also writ
 Search can look at RadioEchoes, the Internet Archive, or both. The Series tab lists shows from both sources and says
 where each is available. The build writes `series_index_report.md` and gives the app a list of Archive shows
 (`app/src/main/assets/series_index.json`; the repository ships an empty one so the app works without it).
+
+## Version 2.0.1
+The Archive show list is tidier (placeholders removed, "Show"/"page"/"Eps" endings handled, lone years cut), and
+Archive searches ignore little words such as "the" and "of".
+
+## Version 2.1
+Live stations: a standby list (not-responding stations greyed at the end), automatic skipping to the next working
+station, Previous/Next station buttons, "now playing" text, and recording ("record now", saved under Library >
+Recordings). Icon-only action row in the play window. The catalog builder reads more kinds of air dates.

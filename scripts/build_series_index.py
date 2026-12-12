@@ -34,14 +34,17 @@ CUT = re.compile(
     r"|\s\d{4}[-._/ ]?\d{2}[-._/ ]?\d{2}\b"
     r"|\s\d{2}[-._]\d{2}[-._]\d{2}\b"
     r"|\s\d{6}\b"
-    r"|\s(?:ep|episode|no|number|part|vol|volume|disc|cd|show)\.?\s*\d"
+    r"|\s(?:19[2-9]\d|20[0-2]\d)\b"
+    r"|[\s-]page\b"
+    r"|\s\d+\s*(?:eps?|episodes)\b"
+    r"|\s(?:ep|episode|no|number|part|vol|volume|disc|cd)\.?\s*\d"
     r"|\s\d{1,3}\s*[-\u2013\u2014:.]\s",
     re.I,
 )
 
 
 PREFIX = re.compile(r"^(?:OTRR|OTR|Old Time Radio)\s+", re.I)
-SUFFIX = re.compile(r"\s+(?:\d+\s+)?(?:Singles|Episodes?|Collection|Complete|Series|Radio Show|Show|OTR|Old Time Radio)$", re.I)
+SUFFIX = re.compile(r"\s+(?:\d+\s+)?(?:Singles|Episodes?|Collection|Complete|Series|Radio Show|OTR|Old Time Radio)$", re.I)
 
 
 def show_name(title):
@@ -55,12 +58,16 @@ def show_name(title):
     for _ in range(4):                                  # peel off "OTRR ", " Singles", " 190 Episodes", " OTR" ...
         before = name
         name = PREFIX.sub("", name.strip())
-        name = re.sub(r"[^A-Za-z]+$", "", name).strip()
+        name = re.sub(r"[^A-Za-z0-9]+$", "", name).strip()
+        name = re.sub(r"\s+\d{2,}$", "", name).strip()
         name = SUFFIX.sub("", name).strip()
         if name == before:
             break
-    name = re.sub(r"[^A-Za-z]+$", "", name).strip()
+    name = re.sub(r"[^A-Za-z0-9]+$", "", name).strip()
+    name = re.sub(r"[\s-]+(?:page|eps?|episodes?)$", "", name, flags=re.I).strip()
     if len(name) < 3 or len(name) > 60 or len(re.findall(r"[A-Za-z]", name)) < 3:
+        return ""
+    if norm(name) in NOT_A_SHOW:
         return ""
     if re.fullmatch(r"[0-9a-fA-F]{8,}", name.replace(" ", "")):
         return ""
@@ -71,6 +78,17 @@ def norm(name):
     n = re.sub(r"[^a-z0-9 ]", "", (name or "").lower())
     n = re.sub(r"^(the|a|an) ", "", n.strip())
     return re.sub(r"\s+", " ", n).strip()
+
+
+NOT_A_SHOW = {"removed", "untitled", "unknown", "test", "episode", "episodes", "audio", "mp3"}
+
+
+def group_key(name):
+    """What makes two names the same show: 'The Fred Allen Show' and 'Fred Allen' belong together."""
+    k = norm(name)
+    k2 = re.sub(r"( radio)? (show|program)$", "", k).strip()
+    k2 = re.sub(r"\bminus 1$", "minus one", k2)       # X Minus 1 / X Minus One
+    return k2 or k
 
 
 def as_text(v):
@@ -91,7 +109,7 @@ def group(items):
     for it in items:
         title = as_text(it.get("title")) or as_text(it.get("identifier"))
         name = show_name(title)
-        key = norm(name)
+        key = group_key(name)
         if not key:
             unnamed.append(title)
             continue
@@ -141,7 +159,8 @@ def fetch_items(notes):
             if cursor:
                 params["cursor"] = cursor
             d = get_json("https://archive.org/services/search/v1/scrape?" + urllib.parse.urlencode(params))
-            total = d.get("total", total)
+            if total is None:
+                total = d.get("total")      # later pages report how many are left, so keep the first number
             items.extend(d.get("items", []))
             cursor = d.get("cursor")
             print("scraped %d items so far (collection total %s)" % (len(items), total), flush=True)
@@ -213,7 +232,7 @@ def write_report(groups, unnamed, scanned, total, how):
     found = 0
     rows = []
     for s, spellings in configured_series():
-        hit = next((keyed[norm(x)] for x in spellings if norm(x) in keyed), None)
+        hit = next((keyed[group_key(x)] for x in spellings if group_key(x) in keyed), None)
         if hit:
             found += 1
         rows.append("- %s: %s" % (s, ("%d items" % hit["items"]) if hit else "not found under that name"))
@@ -234,8 +253,8 @@ def write_report(groups, unnamed, scanned, total, how):
 
 
 def write_app_file(groups):
-    """A small version for the app to bundle: name, key and item count of shows with at least 3 items."""
-    shows = [{"name": g["name"], "key": g["key"], "items": g["items"]} for g in groups if g["items"] >= 3][:4000]
+    """A small version for the app to bundle: name, key and item count of shows with at least 5 items."""
+    shows = [{"name": g["name"], "key": g["key"], "items": g["items"]} for g in groups if g["items"] >= 5][:3000]
     json.dump({"shows": shows}, open(os.path.join(ROOT, "series_index_app.json"), "w", encoding="utf-8"), ensure_ascii=False)
 
 
@@ -300,12 +319,26 @@ def selftest():
         "TheSaintVincentPriceOTR": "The Saint Vincent Price",
         "OTRR Gunsmoke Singles": "Gunsmoke",
         "Fibber_McGee_and_Molly_410102": "Fibber McGee and Molly",
+        "The Fred Allen Show 1948-11-28 George Jessel": "The Fred Allen Show",
+        "Paul Harvey 1959 Manfred Von Richthofen": "Paul Harvey",
+        "Texas Forest Service of a and M College 1956 Cool Clean Water": "Texas Forest Service of a and M College",
+        "Suspense page 2": "Suspense",
+        "Jack Benny 143 Eps": "Jack Benny",
+        "Our Miss Brooks 178 Eps + 2 Auditions": "Our Miss Brooks",
+        "CBS Radio Mystery Theater 10 Episodes Page": "CBS Radio Mystery Theater",
+        "Removed": "",
+        "1940s Home Service": "1940s Home Service",
+        "X Minus 1": "X Minus 1",
+        "X Minus 1 page 2": "X Minus 1",
         "X1": "",
         "0123456789abcdef0123": "",
     }
     bad = [(k, show_name(k), v) for k, v in cases.items() if show_name(k) != v]
     assert not bad, bad
     assert norm("The Shadow") == norm("Shadow") == "shadow"
+    assert group_key("The Fred Allen Show") == group_key("Fred Allen") == "fred allen"
+    assert group_key("Bob Hope Radio Show") == "bob hope"
+    assert group_key("X Minus 1") == group_key("X Minus One")
     items = [
         {"title": "Suspense - 1949-08-04 - A", "downloads": 10},
         {"title": "Suspense 490811 B", "downloads": "5"},

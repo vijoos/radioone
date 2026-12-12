@@ -14,6 +14,12 @@ UA = {"User-Agent": "RadioChannelsBuilder/2.0 (personal, non-commercial)"}
 DATE_RE = re.compile(r"(?<!\d)(\d{4}|\d{2})[-._](\d{2})[-._](\d{2})(?!\d)")
 COMPACT_RE = re.compile(r"(?<!\d)(\d{2})(\d{2})(\d{2})(?!\d)")
 PARTIAL_RE = re.compile(r"\b(\d{4}|x{2,4})-(\d{2}|xx)-(\d{2}|xx)\b", re.I)
+US_RE = re.compile(r"(?<!\d)(\d{1,2})[-._/](\d{1,2})[-._/](\d{2})(?!\d)")            # 11-3-52 or 03-01-55 (month-day-year)
+MONTHS = {m: i + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split())}
+MON = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
+MONTHNAME_RE = re.compile(r"\b" + MON + r"\.?[\s_\-,]*(\d{1,2})(?:st|nd|rd|th)?[\s_\-,]+(19[2-7]\d)\b", re.I)   # Jan 12, 1948
+DAYFIRST_RE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?[\s_\-]+" + MON + r"\.?[\s_\-,]*(19[2-7]\d)\b", re.I)     # 12 January 1948
+YEAR_RE = re.compile(r"(?<![\d.\-])(19[2-7]\d)(?![\d\-]|s\b)", re.I)
 EP_RE = re.compile(r"\(\s*#?(\d{1,4})\s*\)")
 EP2_RE = re.compile(r"\b(?:ep|episode)\.?\s*#?(\d{1,4})\b", re.I)
 HASH_RE = re.compile(r"\s*-\s*[0-9a-f]{12,}\s*$", re.I)
@@ -57,6 +63,38 @@ def valid_date(y, mo, d):
     return None
 
 
+def find_date(base):
+    """Looks for an air date in a file name. Returns (YYYY-MM-DD, start, end) or None. Only fills gaps: the
+    original year-month-day readings come first, then the looser ones."""
+    m = DATE_RE.search(base)
+    if m:
+        d = valid_date(*(int(x) for x in m.groups()))
+        if d:
+            return d, m.start(), m.end()
+    m = COMPACT_RE.search(base)
+    if m:
+        a, b, c = (int(x) for x in m.groups())
+        d = valid_date(a, b, c) or valid_date(c, a, b)           # YYMMDD, else MMDDYY
+        if d:
+            return d, m.start(), m.end()
+    for m in US_RE.finditer(base):
+        a, b, c = (int(x) for x in m.groups())
+        d = valid_date(c, a, b)                                   # month-day-year
+        if d:
+            return d, m.start(), m.end()
+    m = MONTHNAME_RE.search(base)
+    if m:
+        d = valid_date(int(m.group(3)), MONTHS[m.group(1).lower()], int(m.group(2)))
+        if d:
+            return d, m.start(), m.end()
+    m = DAYFIRST_RE.search(base)
+    if m:
+        d = valid_date(int(m.group(3)), MONTHS[m.group(2).lower()], int(m.group(1)))
+        if d:
+            return d, m.start(), m.end()
+    return None
+
+
 def parse_name(raw, series):
     """Returns (air date 'YYYY-MM-DD' / 'YYYY-MM' / 'YYYY' or None, episode number or None, clean title or '')."""
     base = raw.rsplit("/", 1)[-1].replace("_", " ")
@@ -64,18 +102,23 @@ def parse_name(raw, series):
     if re.fullmatch(r"[0-9a-fA-F]{16,}", base):
         return None, None, ""
     date, src = None, base
-    m = DATE_RE.search(base) or COMPACT_RE.search(base)
-    if m:
-        date = valid_date(*(int(x) for x in m.groups()))
-        if date:
-            post = base[m.end():]
-            src = post if re.search(r"[A-Za-z]", post) else base[:m.start()] + " " + post
+    found = find_date(base)
+    if found:
+        date, ms, me = found
+        post = base[me:]
+        src = post if re.search(r"[A-Za-z]", post) else base[:ms] + " " + post
     if not date:
         p = PARTIAL_RE.search(base)
         if p:
             if p.group(1).isdigit() and 1920 <= int(p.group(1)) <= 1975:
                 date = p.group(1) + ("-" + p.group(2) if p.group(2).isdigit() else "")
             src = base[:p.start()] + " " + base[p.end():]
+    if not date:
+        ys = list(YEAR_RE.finditer(base))
+        if ys and not re.fullmatch(r"[0-9a-fA-F]{16,}", base):
+            y = ys[-1]                                            # a lone year, e.g. "... The Black Seagull 1943"
+            date = y.group(1)
+            src = base[:y.start()] + " " + base[y.end():]
     t = src
     t = re.sub(r"\b\d+m\d+s\b", " ", t)
     t = re.sub(r"\(\s*\d+\s*-\s*\d+\s*\)", " ", t)
@@ -260,7 +303,7 @@ def main():
     with open("channels.json") as f:
         cfg = json.load(f)
     catalog, samples, shown, configured = {}, {}, {}, []
-    tot = {"eps": 0, "date": 0, "ep": 0, "title": 0, "tag": 0}
+    tot = {"eps": 0, "date": 0, "ep": 0, "title": 0, "tag": 0, "hash": 0}
     lines = []
     for ch, spec in cfg.items():
         catalog[ch] = []
@@ -277,6 +320,8 @@ def main():
                 short += sk
                 descs += 1 if hd else 0
                 for r in lst:
+                    if re.fullmatch(r"[0-9a-fA-F]{16,}", r["stem"].rsplit("/", 1)[-1].rsplit(".", 1)[0]):
+                        tot["hash"] += 1
                     d1, e1, t1 = parse_name(r["stem"], series)
                     d2, e2, t2 = parse_name(r["tag"], series) if r["tag"] else (None, None, "")
                     date = d1 or d2
@@ -328,6 +373,7 @@ def main():
                                                               pct(tot["tag"], tot["eps"])),
             "", "Series marked CHECK need a different search query in channels.json.", ""]
     head.insert(2, "Archive cover images: %d episodes belong to an item with an original cover image." % sum(1 for l in catalog.values() for x in l if "p" in x))
+    head.insert(4, "Files named only by a long code (no date can be read from such a name): %d. Their dates need another source." % tot["hash"])
     n_series = sum(len(v["series"]) for v in cfg.values())
     head.insert(3, "Series covers: %d of %d configured series have a real cover image from the Archive (the app shows genre artwork for the rest)." % (n_series - len(no_cover), n_series))
     tail = ["## Series without a cover image", ""] + (["- " + x for x in no_cover] or ["- none"]) + [""]
