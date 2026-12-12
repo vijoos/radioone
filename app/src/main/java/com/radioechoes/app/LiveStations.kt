@@ -9,8 +9,15 @@ import androidx.compose.runtime.setValue
 object LiveStations {
     var all by mutableStateOf<List<LiveStation>>(emptyList())
         private set
+    private var appCtx: Context? = null
+
+    /** Remembers which station was played last (it appears as a card on Home). */
+    fun remember(url: String) {
+        appCtx?.let { RadioTab.rememberLive(it, url) }
+    }
 
     fun load(ctx: Context) {
+        appCtx = ctx.applicationContext
         if (all.isNotEmpty()) return
         try {
             val text = ctx.assets.open("stations.csv").bufferedReader(Charsets.UTF_8).use { it.readText() }

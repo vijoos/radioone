@@ -17,7 +17,9 @@ class LiveStation(
     val tags: List<String>,
     val url: String,
     /** One of the app's genre artworks (see Art.KEYS). */
-    val artGenre: String
+    val artGenre: String,
+    /** True for a station that was not responding when last checked: kept, shown greyed at the end, skipped by auto-skip. */
+    val standby: Boolean = false
 ) {
     /** The same address always gives the same id, so a station keeps its id when the list changes. */
     val id: Int get() = LIVE_ID_BASE - (url.hashCode() and 0x1ffffff)
@@ -106,6 +108,7 @@ object LiveParse {
         val iCountry = head.indexOf("country")
         val iGenres = head.indexOf("genres")
         val iUrl = head.indexOf("stream_url")
+        val iStatus = head.indexOf("status")
         if (iTitle < 0 || iUrl < 0) return emptyList()
         val seen = HashSet<String>()
         val out = ArrayList<LiveStation>()
@@ -113,15 +116,39 @@ object LiveParse {
             fun cell(i: Int): String = if (i >= 0 && i < r.size) r[i].trim() else ""
             val title = cell(iTitle)
             val url = cell(iUrl)
+            val status = cell(iStatus).lowercase()
+            if (status == "duplicate") continue
             if (title.isEmpty() || !(url.startsWith("http://") || url.startsWith("https://"))) continue
             if (!seen.add(url.lowercase().trimEnd('/'))) continue
             val loc = cell(iLoc).takeUnless { it.isEmpty() || it.equals("Internet Only", true) }
             val country = cell(iCountry).takeUnless { it.isEmpty() || it.equals("Internet Only", true) }
             val place = listOfNotNull(loc, country).joinToString(", ").ifEmpty { "Internet only" }
             val tags = cell(iGenres).split('|').map { it.trim() }.filter { it.isNotEmpty() }
-            out.add(LiveStation(title, place, tags, url, artGenreOf(title, tags)))
+            out.add(LiveStation(title, place, tags, url, artGenreOf(title, tags), status == "standby" || status == "not responding"))
         }
-        return out.sortedBy { it.title.lowercase() }
+        // Stations that respond come first, A to Z; standby stations follow, A to Z.
+        return out.sortedWith(compareBy<LiveStation>({ it.standby }, { it.title.lowercase() }))
+    }
+
+    /**
+     * The station to move to from [currentId], stepping forwards (+1) or backwards (-1) through the stations that
+     * respond, wrapping round at the ends. Standby stations and anything in [skip] are passed over. Null when
+     * no station is left to try.
+     */
+    fun nextStation(all: List<LiveStation>, currentId: Int?, step: Int, skip: Set<Int> = emptySet()): LiveStation? {
+        val usable = all.filter { !it.standby && it.id !in skip }
+        if (usable.isEmpty()) return null
+        val i = usable.indexOfFirst { it.id == currentId }
+        if (i < 0) {
+            // The current station is not in the usable list (a standby station, or one just skipped): continue from its place in the full list.
+            val pos = all.indexOfFirst { it.id == currentId }
+            if (pos >= 0) {
+                val ordered = if (step >= 0) all.drop(pos + 1) + all.take(pos) else all.take(pos).reversed() + all.drop(pos + 1).reversed()
+                ordered.firstOrNull { !it.standby && it.id !in skip }?.let { return it }
+            }
+            return if (step >= 0) usable.first() else usable.last()
+        }
+        return usable[Math.floorMod(i + (if (step >= 0) 1 else -1), usable.size)]
     }
 
     private val NOT_A_TITLE = setOf("unknown", "n/a", "no title", "untitled", "null", "live", "streaming", "advert", "advertisement")

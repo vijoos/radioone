@@ -81,6 +81,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -601,6 +602,7 @@ fun AppRoot() {
             Playback.message = null
         }
     }
+    RecorderMessages()
     BackHandler(enabled = Nav.showQueue || Nav.showPlayer || Nav.stack.size > 1) {
         if (Nav.showQueue) {
             Nav.showQueue = false
@@ -938,8 +940,8 @@ fun LibraryScreen() {
         Header("Library") {
             IconButton(onClick = { Nav.push(Screen.Settings) }) { Icon(Icons.Filled.Settings, "Settings") }
         }
-        TabRow(selectedTabIndex = tab) {
-            listOf("Favorites", "Downloads", "Playlists", "History").forEachIndexed { i, name ->
+        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
+            listOf("Favorites", "Downloads", "Playlists", "History", "Recordings").forEachIndexed { i, name ->
                 Tab(selected = tab == i, onClick = { tab = i }, text = { Text(name, maxLines = 1) })
             }
         }
@@ -960,6 +962,7 @@ fun LibraryScreen() {
             }
             1 -> DownloadsTab()
             2 -> PlaylistsTab()
+            4 -> RecordingsTab()
             else -> {
                 val list = Store.history.toList()
                 LazyColumn(Modifier.fillMaxSize()) {
@@ -1300,19 +1303,27 @@ fun PlayerScreen() {
             }
 
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                if (!ep.isLive) IconButton(onClick = { Playback.previous() }) { Icon(Icons.Filled.SkipPrevious, "Previous") }
+                if (ep.isLive) {
+                    IconButton(onClick = { Playback.nextLive(-1) }) { Icon(Icons.Filled.SkipPrevious, "Previous station") }
+                } else {
+                    IconButton(onClick = { Playback.previous() }) { Icon(Icons.Filled.SkipPrevious, "Previous") }
+                }
                 if (!ep.isLive) IconButton(onClick = { Playback.skip(-10_000) }) { Icon(Icons.Filled.Replay10, "Back 10 seconds") }
                 Button(onClick = { Playback.toggle() }) {
                     Icon(if (Playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Play or pause")
                 }
                 if (!ep.isLive) IconButton(onClick = { Playback.skip(30_000) }) { Icon(Icons.Filled.Forward30, "Forward 30 seconds") }
-                if (!ep.isLive) IconButton(onClick = { Playback.next() }) { Icon(Icons.Filled.SkipNext, "Next") }
+                if (ep.isLive) {
+                    IconButton(onClick = { Playback.nextLive(1) }) { Icon(Icons.Filled.SkipNext, "Next station") }
+                } else {
+                    IconButton(onClick = { Playback.next() }) { Icon(Icons.Filled.SkipNext, "Next") }
+                }
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 if (!ep.isLive) Box {
                     TextButton(onClick = { speedMenu = true }) {
-                        Icon(Icons.Filled.Speed, null)
+                        Icon(Icons.Filled.Speed, "Playback speed")
                         Spacer(Modifier.width(4.dp))
                         Text("${Playback.speed}x")
                     }
@@ -1324,15 +1335,16 @@ fun PlayerScreen() {
                 }
                 Box {
                     TextButton(onClick = { sleepMenu = true }) {
-                        Icon(Icons.Filled.Bedtime, null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            when {
-                                Playback.sleepAtEnd -> "End of ep."
-                                sleepLeft > 0 -> "$sleepLeft min"
-                                else -> "Sleep"
-                            }
-                        )
+                        Icon(Icons.Filled.Bedtime, "Sleep timer")
+                        val sleepText = when {
+                            Playback.sleepAtEnd -> "End"
+                            sleepLeft > 0 -> "$sleepLeft min"
+                            else -> ""
+                        }
+                        if (sleepText.isNotEmpty()) {
+                            Spacer(Modifier.width(4.dp))
+                            Text(sleepText)
+                        }
                     }
                     DropdownMenu(expanded = sleepMenu, onDismissRequest = { sleepMenu = false }) {
                         listOf(15, 30, 45, 60, 90).forEach { m ->
@@ -1342,19 +1354,15 @@ fun PlayerScreen() {
                         DropdownMenuItem(text = { Text("Off") }, onClick = { Playback.setSleep(0); sleepMenu = false })
                     }
                 }
-                if (!ep.isLive) TextButton(onClick = { Playback.seekTo(0) }) {
-                    Icon(Icons.Filled.Replay, null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Restart")
+                if (!ep.isLive) IconButton(onClick = { Playback.seekTo(0) }) {
+                    Icon(Icons.Filled.Replay, "Restart", tint = MaterialTheme.colorScheme.primary)
                 }
-                if (!ep.isLive) TextButton(onClick = { Nav.showQueue = true }) {
-                    Icon(Icons.Filled.QueueMusic, null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Queue")
+                if (!ep.isLive) IconButton(onClick = { Nav.showQueue = true }) {
+                    Icon(Icons.Filled.QueueMusic, "Queue", tint = MaterialTheme.colorScheme.primary)
                 }
             }
 
-            if (ep.isLive) Spacer(Modifier.padding(12.dp)) else Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            if (ep.isLive) RecordControl(ep) else Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { Store.toggleFavorite(ep) }) {
                     Icon(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite", tint = MaterialTheme.colorScheme.primary)
                 }

@@ -3,6 +3,7 @@ package com.radioechoes.app
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,8 +23,40 @@ class LiveParseTest {
     fun stations_areReadAndSorted() {
         val list = LiveParse.parse(stationsText())
         assertTrue(list.size >= 100)
-        assertEquals(list.map { it.title.lowercase() }.sorted(), list.map { it.title.lowercase() })
+        val firstStandby = list.indexOfFirst { it.standby }
+        val working = list.take(firstStandby).map { it.title.lowercase() }
+        val standby = list.drop(firstStandby).map { it.title.lowercase() }
+        assertEquals(working.sorted(), working)
+        assertEquals(standby.sorted(), standby)
+        assertTrue(list.drop(firstStandby).all { it.standby })
         assertTrue(list.all { it.url.startsWith("http://") || it.url.startsWith("https://") })
+    }
+
+    @Test
+    fun standbyStations_comeLastAndAreSkippedWhenMovingOn() {
+        val list = LiveParse.parse(stationsText())
+        val working = list.filter { !it.standby }
+        assertTrue(working.isNotEmpty() && list.any { it.standby })
+        val a = working.first()
+        assertEquals(working[1].id, LiveParse.nextStation(list, a.id, 1)!!.id)
+        assertEquals(working.last().id, LiveParse.nextStation(list, a.id, -1)!!.id)
+        assertEquals(a.id, LiveParse.nextStation(list, working.last().id, 1)!!.id)
+        assertEquals(working[2].id, LiveParse.nextStation(list, a.id, 1, setOf(working[1].id))!!.id)
+        assertTrue(!LiveParse.nextStation(list, list.first { it.standby }.id, 1)!!.standby)
+        assertNull(LiveParse.nextStation(list, a.id, 1, working.map { it.id }.toSet()))
+        assertNull(LiveParse.nextStation(emptyList(), null, 1))
+    }
+
+    @Test
+    fun statusColumn_marksStandbyAndDropsDuplicates() {
+        val csv = "title,location,country,genres,stream_url,status\n" +
+            "A,Internet Only,,Comedy,http://a/1,working\n" +
+            "B,Internet Only,,Comedy,http://b/1,standby\n" +
+            "C,Internet Only,,Comedy,http://c/1,duplicate\n" +
+            "D,Internet Only,,Comedy,http://d/1,Not Responding\n"
+        val list = LiveParse.parse(csv)
+        assertEquals(listOf("A", "B", "D"), list.map { it.title })
+        assertEquals(listOf(false, true, true), list.map { it.standby })
     }
 
     @Test

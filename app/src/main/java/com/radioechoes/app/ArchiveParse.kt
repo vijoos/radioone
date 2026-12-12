@@ -35,8 +35,14 @@ object ArchiveParse {
     const val PAGE_SIZE = 50
 
     /** The words of a search that can go into the Archive's query; empty when nothing usable was typed. */
-    fun terms(q: String): List<String> =
-        q.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim().split(' ').filter { it.length >= 2 }.take(6)
+    fun terms(q: String): List<String> {
+        val all = q.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim().split(' ').filter { it.length >= 2 }
+        // Little words like "the" or "of" are dropped (titles often leave them out), unless nothing else is left.
+        val main = all.filter { it !in SMALL_WORDS }
+        return (if (main.isNotEmpty()) main else all).take(6)
+    }
+
+    private val SMALL_WORDS = setOf("the", "an", "of", "and", "in", "on", "to", "with", "for", "at", "is", "or")
 
     /** The address for one page (1, 2, ...) of results, most downloaded first; null when the search has no usable words. */
     fun searchUrl(q: String, page: Int): String? {

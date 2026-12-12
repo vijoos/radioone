@@ -13,6 +13,7 @@ class RadioApp : Application() {
         super.onCreate()
         Store.init(this)
         Site.init(this)
+        LiveStations.load(this)
         Playback.defaultArt = { ep -> Art.fileUri(this, Art.genreOf(ep)) }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {

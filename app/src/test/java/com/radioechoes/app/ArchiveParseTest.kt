@@ -16,6 +16,13 @@ class ArchiveParseTest {
     }
 
     @Test
+    fun searchWords_leaveOutLittleWords() {
+        assertEquals(listOf("fred", "allen", "show"), ArchiveParse.terms("The Fred Allen Show"))
+        assertEquals(listOf("adventures", "maisie"), ArchiveParse.terms("The Adventures of Maisie"))
+        assertEquals(listOf("the", "of"), ArchiveParse.terms("The of"))
+    }
+
+    @Test
     fun searchAnswer_isRead_evenWhenTitleIsAListOrMissing() {
         val s = """{"response":{"numFound":123,"docs":[
           {"identifier":"a","title":"Boston Blackie Singles","downloads":1166119},

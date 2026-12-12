@@ -23,9 +23,12 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Where the audio that is playing right now comes from (shown as a small icon in the play window). */
 enum class AudioSource { NONE, RADIOECHOES, ARCHIVE, LIVE }
@@ -37,6 +40,16 @@ object Playback {
     private var pending: (() -> Unit)? = null
     private val queueMap = HashMap<Int, Episode>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    // Live stations: stations tried in one run of automatic skipping, and the two watchers.
+    private val liveTried = HashSet<Int>()
+    private var liveJob: Job? = null
+    private var npJob: Job? = null
+    private var playerGaveTitle = false
+    private const val LIVE_PATIENCE_MS = 15_000L
+    private const val MAX_LIVE_TRIES = 12
+    private const val NP_FIRST_DELAY_MS = 12_000L
+    private const val NP_POLL_MS = 30_000L
 
     var isPlaying by mutableStateOf(false)
         private set
@@ -110,6 +123,10 @@ object Playback {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY && current?.isLive == true) {
+                liveTried.clear()
+                liveJob?.cancel()
+            }
             if (playbackState == Player.STATE_ENDED) {
                 current?.let { if (!it.isLive) Store.markFinished(it.id) }
                 sleepAtEnd = false
@@ -119,7 +136,7 @@ object Playback {
         override fun onPlayerError(error: PlaybackException) {
             current?.let { if (it.id > 0) Site.forgetMp3(it.id) }
             if (current?.isLive == true) {
-                message = "This station isn't responding right now. Try another one."
+                autoNextLive()
                 return
             }
             if (tryNextSource()) return
@@ -287,7 +304,7 @@ object Playback {
         c.play()
     }
 
-    /** Tunes in a live station; tapping the one that is already playing pauses/resumes it. */
+    /** The user picked a live station; tapping the one that is already playing pauses/resumes it. */
     fun playLive(ep: Episode) {
         val c = controller
         if (c == null) {
@@ -298,14 +315,90 @@ object Playback {
             toggle()
             return
         }
+        liveTried.clear()
+        startLive(ep)
+    }
+
+    /** Moves to the next (+1) or previous (-1) live station that responds. */
+    fun nextLive(step: Int) {
+        val st = LiveParse.nextStation(LiveStations.all, current?.id, step) ?: return
+        liveTried.clear()
+        startLive(st.toEpisode())
+    }
+
+    private fun startLive(ep: Episode) {
+        val c = controller ?: return
         channelMode = false
         artFor = null
         tried.clear()
         queueMap[ep.id] = ep
+        playerGaveTitle = false
+        nowPlaying = ""
         c.setPlaybackParameters(PlaybackParameters(1f))
         c.setMediaItem(ep.toMediaItem())
         c.prepare()
         c.play()
+        LiveStations.remember(ep.url)
+        watchLive(ep)
+        watchNowPlaying(ep)
+    }
+
+    /** A station that does not answer, or is still not playing after a while, is skipped: on to the next one that responds. */
+    private fun autoNextLive() {
+        val cur = current ?: return
+        if (!cur.isLive) return
+        liveTried.add(cur.id)
+        val next = LiveParse.nextStation(LiveStations.all, cur.id, 1, liveTried)
+        if (next == null || liveTried.size >= MAX_LIVE_TRIES) {
+            message = "No live station is responding right now. Check your connection and try again."
+            liveTried.clear()
+            return
+        }
+        message = "${cur.title} isn't responding. Trying ${next.title}…"
+        startLive(next.toEpisode())
+    }
+
+    private fun watchLive(ep: Episode) {
+        liveJob?.cancel()
+        liveJob = scope.launch {
+            delay(LIVE_PATIENCE_MS)
+            val c = controller ?: return@launch
+            if (current?.id == ep.id && c.playWhenReady && c.playbackState != Player.STATE_READY) autoNextLive()
+        }
+    }
+
+    /** The player reported a stream title for the station now playing. */
+    fun onStreamTitle(raw: String?) {
+        val ep = current ?: return
+        if (!ep.isLive) return
+        val clean = LiveParse.cleanNowPlaying(raw, ep.title)
+        if (clean.isNotEmpty()) {
+            nowPlaying = clean
+            playerGaveTitle = true
+        }
+    }
+
+    /** If the player itself never reports a title, ask the station directly every half minute. */
+    private fun watchNowPlaying(ep: Episode) {
+        npJob?.cancel()
+        if (ep.url.lowercase().contains(".m3u8")) return
+        npJob = scope.launch {
+            delay(NP_FIRST_DELAY_MS)
+            while (isActive && current?.id == ep.id) {
+                if (isPlaying && !playerGaveTitle) {
+                    val raw = withContext(Dispatchers.IO) {
+                        try {
+                            NowPlayingSniffer.title(ep.url)
+                        } catch (e: Exception) {
+                            ""
+                        }
+                    }
+                    val clean = LiveParse.cleanNowPlaying(raw, ep.title)
+                    if (clean.isNotEmpty() && current?.id == ep.id) nowPlaying = clean
+                }
+                delay(NP_POLL_MS)
+            }
+        }
     }
 
     /** Starts a radio channel: [list] from the first item, joined [offsetMs] into it, without saving resume points. */
@@ -415,6 +508,8 @@ object Playback {
         current = null
         source = AudioSource.NONE
         nowPlaying = ""
+        liveJob?.cancel()
+        npJob?.cancel()
         isPlaying = false
         sleepAtEnd = false
         channelMode = false

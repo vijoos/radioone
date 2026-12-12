@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -183,6 +184,7 @@ fun LiveStationRow(s: LiveStation) {
     Row(
         Modifier
             .fillMaxWidth()
+            .alpha(if (s.standby && !on) 0.45f else 1f)
             .clickable {
                 RadioTab.rememberLive(ctx, s.url)
                 Playback.playLive(s.toEpisode())
@@ -201,7 +203,11 @@ fun LiveStationRow(s: LiveStation) {
                 color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
             )
             Text(
-                if (said.isNotEmpty()) "Now playing: $said" else (listOf(s.place) + s.tags.take(2)).joinToString(" · "),
+                when {
+                    said.isNotEmpty() -> "Now playing: $said"
+                    s.standby -> "On standby: not responding when last checked"
+                    else -> (listOf(s.place) + s.tags.take(2)).joinToString(" · ")
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,
