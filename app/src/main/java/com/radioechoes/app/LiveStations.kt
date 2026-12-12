@@ -195,3 +195,7 @@ object StationCheck {
         job?.cancel()
     }
 }
+
+/** A live station as something the player can play (it has no date, length or resume point). */
+fun LiveStation.toEpisode(): Episode =
+    Episode(id = id, title = title, series = "Live radio · $place", genre = artGenre, url = url)
