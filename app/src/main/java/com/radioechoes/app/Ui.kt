@@ -1127,7 +1127,7 @@ fun SettingsScreen() {
         SectionTitle("Appearance")
         ThemeSection()
         SectionTitle("Genre pictures")
-        ChoiceRow(Art.STYLE_NAMES, Store.genreStyle) { i -> Store.setGenreStyle(i) }
+        ChoiceRow(Art.STYLE_NAMES, Store.genreStyle) { i -> Store.chooseGenreStyle(i) }
         GenreStylePreview()
         SectionTitle("Text size")
         ChoiceRow(

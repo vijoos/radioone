@@ -73,7 +73,7 @@ object Store {
 
     // ---------- settings ----------
 
-    fun setGenreStyle(style: Int) {
+    fun chooseGenreStyle(style: Int) {
         genreStyle = style.coerceIn(0, 3)
         sp.edit().putInt("genreStyle", genreStyle).apply()
     }
