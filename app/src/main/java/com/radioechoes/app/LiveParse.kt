@@ -176,19 +176,7 @@ object LiveParse {
         return if (t.length > 120) t.take(120).trimEnd() + "…" else t
     }
 
-    /**
-     * Decides from the start of a stream's answer whether a station is responding: it must send some audio
-     * (not a web page or an error), or be an HLS playlist.
-     */
-    fun looksAlive(contentType: String?, head: ByteArray, length: Int = head.size): Boolean {
-        val ct = contentType.orEmpty().lowercase()
-        val start = String(head, 0, minOf(length, 16), Charsets.ISO_8859_1)
-        if (start.startsWith("#EXTM3U")) return true
-        if (ct.startsWith("text/") || ct.contains("html") || ct.contains("json") || ct.contains("xml")) return false
-        return length >= 512
-    }
-
-    /** The station list with saved check results applied (url -> true = responds, false = not responding), re-sorted. */
+    /** The station list with saved results applied (url -> true = plays, false = does not), re-sorted. */
     fun withHealth(base: List<LiveStation>, health: Map<String, Boolean>): List<LiveStation> =
         base.map { s ->
             val ok = health[s.url]

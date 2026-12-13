@@ -131,6 +131,20 @@ object Art {
         return if (fromSeries != null) key(fromSeries) else direct
     }
 
+    private val STYLE_PREFIX = listOf("genre", "anime", "noir", "cine")
+
+    /** The names of the picture styles to choose from in Settings. */
+    val STYLE_NAMES = listOf("Illustrated", "Anime", "Noir", "Cinematic")
+    private val styleCache = HashMap<String, Int>()
+
+    /** The cover for a genre key in the chosen picture style; falls back to the Illustrated set if a picture is missing. */
+    fun coverRes(ctx: Context, key: String, style: Int = Store.genreStyle): Int {
+        if (style <= 0 || style >= STYLE_PREFIX.size) return coverRes(key)
+        val name = STYLE_PREFIX[style] + "_" + key.lowercase()
+        val id = styleCache.getOrPut(name) { ctx.resources.getIdentifier(name, "drawable", ctx.packageName) }
+        return if (id != 0) id else coverRes(key)
+    }
+
     /** The illustrated cover for a genre key (one of KEYS). */
     fun coverRes(key: String): Int = when (key) {
         "Adventure" -> R.drawable.genre_adventure
@@ -160,9 +174,9 @@ object Art {
     fun fileUri(ctx: Context, key: String): Uri? = try {
         val folder = File(ctx.cacheDir, "art")
         folder.mkdirs()
-        val f = File(folder, "cover_$key.webp")
+        val f = File(folder, "cover_${Store.genreStyle}_$key.webp")
         if (!f.exists()) {
-            ctx.resources.openRawResource(coverRes(key)).use { input -> f.outputStream().use { out -> input.copyTo(out) } }
+            ctx.resources.openRawResource(coverRes(ctx, key)).use { input -> f.outputStream().use { out -> input.copyTo(out) } }
         }
         Uri.fromFile(f)
     } catch (e: Exception) {
@@ -173,8 +187,9 @@ object Art {
 /** The default artwork for a genre: its illustrated cover. */
 @Composable
 fun GenreArt(genre: String, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
     Image(
-        painterResource(Art.coverRes(Art.key(genre))),
+        painterResource(Art.coverRes(ctx, Art.key(genre))),
         contentDescription = null,
         contentScale = ContentScale.Crop,
         modifier = modifier

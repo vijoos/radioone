@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -20,6 +23,8 @@ import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,9 +68,9 @@ fun RecorderMessages() {
     }
 }
 
-/** The record / stop button in the play window of a live station, with a running clock while recording. */
+/** The Record pill in the play window of a live station; while recording it turns red and shows the running time. */
 @Composable
-fun RecordControl(station: Episode) {
+fun RecordPill(station: Episode) {
     val ctx = LocalContext.current.applicationContext
     val active = Recorder.active
     val seconds by produceState(0L, active) {
@@ -74,25 +79,22 @@ fun RecordControl(station: Episode) {
             delay(1000)
         }
     }
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 12.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+    FilledTonalButton(
+        onClick = { if (active) Recorder.requestStop() else Recorder.start(ctx, station) },
+        shape = RoundedCornerShape(50),
+        colors = if (active) {
+            ButtonDefaults.filledTonalButtonColors(containerColor = RecordRed, contentColor = Color.White)
+        } else {
+            ButtonDefaults.filledTonalButtonColors()
+        }
     ) {
-        IconButton(onClick = { if (active) Recorder.requestStop() else Recorder.start(ctx, station) }) {
-            Icon(
-                if (active) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
-                if (active) "Stop recording" else "Record this station",
-                tint = RecordRed
-            )
-        }
-        if (active) {
-            Text(
-                "REC %d:%02d  ·  %.1f MB".format(seconds / 60, seconds % 60, Recorder.bytes / 1_000_000.0),
-                color = RecordRed,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
+        Icon(
+            if (active) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
+            null,
+            tint = if (active) Color.White else RecordRed
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(if (active) "Stop  " + RecordingCore.clock(seconds) else "Record")
     }
 }
 

@@ -56,3 +56,8 @@ Recordings). Icon-only action row in the play window. The catalog builder reads 
 Grey (standby) stations: tapping one that fails steps to the very next station in the list until one plays.
 "Check stations" tests every station and greys or restores them. Recordings show their length and can be shared or
 saved as a copy. The five Library tabs fit on screen.
+
+## Version 2.3
+Removed the Check stations button. The live play window shows the station's text without a label and has Sleep and
+Record pills. Settings has a Genre pictures chooser (Illustrated, Anime, Noir, Cinematic). Home has a link card to the
+free daily episodes on OTRCAT.com.

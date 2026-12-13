@@ -69,6 +69,7 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -1125,6 +1126,9 @@ fun SettingsScreen() {
         Header("Settings", onBack = { Nav.pop() })
         SectionTitle("Appearance")
         ThemeSection()
+        SectionTitle("Genre pictures")
+        ChoiceRow(Art.STYLE_NAMES, Store.genreStyle) { i -> Store.setGenreStyle(i) }
+        GenreStylePreview()
         SectionTitle("Text size")
         ChoiceRow(
             listOf("Normal", "Large", "Extra large"),
@@ -1142,7 +1146,7 @@ fun SettingsScreen() {
         BackupSection()
         SectionTitle("About")
         Text(
-            "A personal, unofficial app for listening to old time radio. Episodes come from the Internet Archive and RadioEchoes.com, and live stations stream directly from their own broadcasters. Please support RadioEchoes.com if you can.",
+            "A personal, unofficial app for listening to old time radio. Episodes come from the Internet Archive and RadioEchoes.com, and live stations stream directly from their own broadcasters. The free daily episodes link to OTRCAT.com. Please support RadioEchoes.com if you can.",
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -1280,7 +1284,7 @@ fun PlayerScreen() {
                     Text("● LIVE", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     if (Playback.nowPlaying.isNotEmpty()) {
                         Text(
-                            "Now playing: " + Playback.nowPlaying,
+                            Playback.nowPlaying,
                             modifier = Modifier.padding(top = 8.dp),
                             textAlign = TextAlign.Center,
                             maxLines = 3,
@@ -1321,7 +1325,11 @@ fun PlayerScreen() {
                 }
             }
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = if (ep.isLive) 24.dp else 0.dp, vertical = if (ep.isLive) 16.dp else 0.dp),
+                horizontalArrangement = if (ep.isLive) Arrangement.SpaceBetween else Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 if (!ep.isLive) Box {
                     TextButton(onClick = { speedMenu = true }) {
                         Icon(Icons.Filled.Speed, "Playback speed")
@@ -1335,16 +1343,24 @@ fun PlayerScreen() {
                     }
                 }
                 Box {
-                    TextButton(onClick = { sleepMenu = true }) {
-                        Icon(Icons.Filled.Bedtime, "Sleep timer")
-                        val sleepText = when {
-                            Playback.sleepAtEnd -> "End"
-                            sleepLeft > 0 -> "$sleepLeft min"
-                            else -> ""
+                    val sleepText = when {
+                        Playback.sleepAtEnd -> "End of episode"
+                        sleepLeft > 0 -> "$sleepLeft min"
+                        else -> ""
+                    }
+                    if (ep.isLive) {
+                        FilledTonalButton(onClick = { sleepMenu = true }, shape = RoundedCornerShape(50)) {
+                            Icon(Icons.Filled.Bedtime, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text(sleepText.ifEmpty { "Sleep" })
                         }
-                        if (sleepText.isNotEmpty()) {
-                            Spacer(Modifier.width(4.dp))
-                            Text(sleepText)
+                    } else {
+                        TextButton(onClick = { sleepMenu = true }) {
+                            Icon(Icons.Filled.Bedtime, "Sleep timer")
+                            if (sleepText.isNotEmpty()) {
+                                Spacer(Modifier.width(4.dp))
+                                Text(if (Playback.sleepAtEnd) "End" else sleepText)
+                            }
                         }
                     }
                     DropdownMenu(expanded = sleepMenu, onDismissRequest = { sleepMenu = false }) {
@@ -1355,6 +1371,7 @@ fun PlayerScreen() {
                         DropdownMenuItem(text = { Text("Off") }, onClick = { Playback.setSleep(0); sleepMenu = false })
                     }
                 }
+                if (ep.isLive) RecordPill(ep)
                 if (!ep.isLive) IconButton(onClick = { Playback.seekTo(0) }) {
                     Icon(Icons.Filled.Replay, "Restart", tint = MaterialTheme.colorScheme.primary)
                 }
@@ -1363,7 +1380,7 @@ fun PlayerScreen() {
                 }
             }
 
-            if (ep.isLive) RecordControl(ep) else Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            if (ep.isLive) Spacer(Modifier.padding(12.dp)) else Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { Store.toggleFavorite(ep) }) {
                     Icon(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite", tint = MaterialTheme.colorScheme.primary)
                 }

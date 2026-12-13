@@ -65,13 +65,7 @@ class LiveParseTest {
     }
 
     @Test
-    fun stationCheck_judgesAnswersAndSavedResultsMoveStations() {
-        val audio = ByteArray(2000) { 1 }
-        assertTrue(LiveParse.looksAlive("audio/mpeg", audio))
-        assertTrue(LiveParse.looksAlive(null, audio))
-        assertFalse(LiveParse.looksAlive("text/html", audio))
-        assertFalse(LiveParse.looksAlive("audio/mpeg", ByteArray(100)))
-        assertTrue(LiveParse.looksAlive("application/vnd.apple.mpegurl", "#EXTM3U\n#EXT-X-VERSION:3".toByteArray()))
+    fun savedResults_moveStationsBetweenWorkingAndStandby() {
         val csv = "title,location,country,genres,stream_url,status\n" +
             "A,Internet Only,,Comedy,http://a/1,working\n" +
             "B,Internet Only,,Comedy,http://b/1,standby\n" +

@@ -36,12 +36,17 @@ object Store {
     var textScale by mutableFloatStateOf(1f)
         private set
 
+    /** Which set of genre pictures to show: 0 Illustrated, 1 Anime, 2 Noir, 3 Cinematic. */
+    var genreStyle by mutableIntStateOf(0)
+        private set
+
     fun init(a: Application) {
         app = a
         sp = a.getSharedPreferences("radioechoes", Context.MODE_PRIVATE)
         favorites.addAll(readEpisodes("fav"))
         history.addAll(readEpisodes("hist"))
         themeMode = sp.getInt("theme", 2)
+        genreStyle = sp.getInt("genreStyle", 0).coerceIn(0, 3)
         textScale = sp.getFloat("textScale", 1f)
         sp.getString("played", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() }.forEach { played[it] = true }
         try {
@@ -67,6 +72,11 @@ object Store {
     }
 
     // ---------- settings ----------
+
+    fun setGenreStyle(style: Int) {
+        genreStyle = style.coerceIn(0, 3)
+        sp.edit().putInt("genreStyle", genreStyle).apply()
+    }
 
     fun setTheme(mode: Int) {
         themeMode = mode

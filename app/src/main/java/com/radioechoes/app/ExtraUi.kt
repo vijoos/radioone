@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,6 +86,7 @@ fun HomeScreen() {
         item(key = "radio") { HomeRadioCard(app) }
         item(key = "live") { HomeLiveCard(app) }
         item(key = "season") { HomeSeasonCard() }
+        item(key = "free") { HomeFreeCard() }
 
         if (cont.isNotEmpty()) {
             item(key = "c-title") { SectionTitle("Continue listening", "Clear all") { Store.clearAllResume() } }
@@ -145,6 +147,52 @@ fun HomeRadioCard(app: Context) {
                 Spacer(Modifier.width(4.dp))
                 Text(if (playing) "Pause" else "Tune in")
             }
+        }
+    }
+}
+
+/** A short row of sample covers in the chosen picture style (shown under the choice in Settings). */
+@Composable
+fun GenreStylePreview() {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        listOf("Detective", "SciFi", "Western", "Comedy", "Drama").forEach { g ->
+            GenreArt(g, Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)))
+        }
+    }
+}
+
+/** A card that opens OTRCAT.com's free daily old time radio downloads in the browser. */
+@Composable
+fun HomeFreeCard() {
+    val uri = LocalUriHandler.current
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painterResource(R.drawable.ic_star), contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp)
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("FREE TODAY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text(
+                    "Free daily episodes",
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Text(
+                    "From OTRCAT.com: today, yesterday and the day before. Opens their website.",
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
+            Button(onClick = { uri.openUri("https://www.otrcat.com/#downloads") }) { Text("Open") }
         }
     }
 }
@@ -334,7 +382,7 @@ fun GenreTile(name: String, label: String, modifier: Modifier, onClick: () -> Un
             .clickable(onClick = onClick)
     ) {
         Image(
-            painterResource(Art.coverRes(key)), contentDescription = name,
+            painterResource(Art.coverRes(LocalContext.current, key)), contentDescription = name,
             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1f)
         )
         if (label.isNotBlank()) {
