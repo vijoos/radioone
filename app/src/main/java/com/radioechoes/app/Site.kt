@@ -117,8 +117,8 @@ object Site {
     fun rawGet(url: String): String {
         val req = Request.Builder().url(url).header("User-Agent", UA).build()
         return client.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("The Internet Archive answered with error ${r.code}")
-            r.body?.string() ?: throw IOException("The Internet Archive sent an empty answer")
+            if (!r.isSuccessful) throw IOException("The website answered with error ${r.code}")
+            r.body?.string() ?: throw IOException("The website sent an empty answer")
         }
     }
 

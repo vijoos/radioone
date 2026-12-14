@@ -232,11 +232,13 @@ fun SourceBadge(src: AudioSource) {
     val res = when (src) {
         AudioSource.RADIOECHOES -> R.drawable.ic_src_echo
         AudioSource.ARCHIVE -> R.drawable.ic_src_archive
+        AudioSource.OTRCAT -> R.drawable.ic_star
         else -> R.drawable.ic_src_live
     }
     val label = when (src) {
         AudioSource.RADIOECHOES -> "RadioEchoes"
         AudioSource.ARCHIVE -> "Internet Archive"
+        AudioSource.OTRCAT -> "OTRCAT.com"
         else -> "Live station"
     }
     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {

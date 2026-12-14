@@ -61,3 +61,7 @@ saved as a copy. The five Library tabs fit on screen.
 Removed the Check stations button. The live play window shows the station's text without a label and has Sleep and
 Record pills. Settings has a Genre pictures chooser (Illustrated, Anime, Noir, Cinematic). Home has a link card to the
 free daily episodes on OTRCAT.com.
+
+## Version 2.4
+Home has a "Free daily episodes" section: the five free episodes OTRCAT.com offers each day for today, yesterday and
+two days ago, playable in the app. Thanks to OTRCAT.com.

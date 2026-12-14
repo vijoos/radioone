@@ -86,7 +86,7 @@ fun HomeScreen() {
         item(key = "radio") { HomeRadioCard(app) }
         item(key = "live") { HomeLiveCard(app) }
         item(key = "season") { HomeSeasonCard() }
-        item(key = "free") { HomeFreeCard() }
+        item(key = "free") { HomeFreeSection() }
 
         if (cont.isNotEmpty()) {
             item(key = "c-title") { SectionTitle("Continue listening", "Clear all") { Store.clearAllResume() } }
@@ -164,36 +164,58 @@ fun GenreStylePreview() {
     }
 }
 
-/** A card that opens OTRCAT.com's free daily old time radio downloads in the browser. */
+/** OTRCAT.com's free daily episodes: today, yesterday and two days ago, five each, with a tap to play. */
 @Composable
-fun HomeFreeCard() {
+fun HomeFreeSection() {
     val uri = LocalUriHandler.current
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painterResource(R.drawable.ic_star), contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp)
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text("FREE TODAY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                Text(
-                    "Free daily episodes",
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Text(
-                    "From OTRCAT.com: today, yesterday and the day before. Opens their website.",
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
-            Button(onClick = { uri.openUri("https://www.otrcat.com/#downloads") }) { Text("Open") }
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val res by rememberLoad("otrcat:$tab") { OtrcatSite.day(OtrcatSite.TABS[tab]) }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        SectionTitle("Free daily episodes", "OTRCAT.com") { uri.openUri("https://www.otrcat.com/#downloads") }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            OtrcatSite.LABELS.forEachIndexed { i, label -> PillButton(label, tab == i) { tab = i } }
         }
+        when (val r = res) {
+            is Load.Loading -> Text(
+                "Looking for the episodes…",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            is Load.Err -> Text(
+                "OTRCAT could not be reached just now.",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            is Load.Ok -> {
+                val eps = remember(r) { r.v.episodes.map { it.asEpisode() } }
+                if (eps.isEmpty()) {
+                    Text(
+                        "No episodes were listed for this day.",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    if (r.v.heading.isNotEmpty()) {
+                        Text(
+                            r.v.heading,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    eps.forEachIndexed { i, ep -> OnThisDayRow(ep, eps, i) }
+                }
+            }
+        }
+        Text(
+            "Free downloads courtesy of OTRCAT.com",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

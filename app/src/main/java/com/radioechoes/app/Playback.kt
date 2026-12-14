@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Where the audio that is playing right now comes from (shown as a small icon in the play window). */
-enum class AudioSource { NONE, RADIOECHOES, ARCHIVE, LIVE }
+enum class AudioSource { NONE, RADIOECHOES, ARCHIVE, LIVE, OTRCAT }
 
 /** The app's remote control for the background player. */
 object Playback {
@@ -232,6 +232,7 @@ object Playback {
             uri.scheme == "re" -> AudioSource.RADIOECHOES
             host == "archive.org" || host.endsWith(".archive.org") -> AudioSource.ARCHIVE
             host == "radioechoes.com" || host.endsWith(".radioechoes.com") -> AudioSource.RADIOECHOES
+            host == "otrcat.com" || host.endsWith(".otrcat.com") -> AudioSource.OTRCAT
             else -> AudioSource.NONE
         }
     }
