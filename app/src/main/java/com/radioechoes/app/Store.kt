@@ -25,6 +25,9 @@ object Store {
 
     val favorites = mutableStateListOf<Episode>()
     val favSeries = mutableStateListOf<String>()
+
+    /** Addresses of the live stations marked with a star (shown at the top of the live list). */
+    val favStations = mutableStateListOf<String>()
     val history = mutableStateListOf<Episode>()
     val downloads = mutableStateListOf<DownloadEntry>()
     val playlists = mutableStateListOf<Playlist>()
@@ -52,6 +55,10 @@ object Store {
         try {
             val arr = JSONArray(sp.getString("favSeries", "[]"))
             for (i in 0 until arr.length()) favSeries.add(arr.getString(i))
+        } catch (e: Exception) { }
+        try {
+            val arr = JSONArray(sp.getString("favStations", "[]"))
+            for (i in 0 until arr.length()) favStations.add(arr.getString(i))
         } catch (e: Exception) { }
         try {
             val arr = JSONArray(sp.getString("downloads", "[]"))
@@ -109,7 +116,8 @@ object Store {
 
     // ---------- backup ----------
 
-    fun exportAll(): String = Backup.export(favorites.toList(), favSeries.toList(), playlists.toList(), played.keys.toList())
+    fun exportAll(): String =
+        Backup.export(favorites.toList(), favSeries.toList(), playlists.toList(), played.keys.toList(), favStations.toList())
 
     /** Adds everything from a backup file to this phone's library. Returns a message to show. */
     fun importAll(text: String): String {
@@ -129,7 +137,13 @@ object Store {
         writePlaylists()
         d.played.forEach { played[it] = true }
         sp.edit().putString("played", played.keys.joinToString(",")).apply()
-        return "Loaded ${favorites.size - favBefore} new favourites, ${d.playlists.size} playlists and ${d.played.size} played marks"
+        val stationsBefore = favStations.size
+        d.favStations.forEach { if (!favStations.contains(it)) favStations.add(it) }
+        if (favStations.size != stationsBefore) {
+            saveFavStations()
+            LiveStations.reorder()
+        }
+        return "Loaded ${favorites.size - favBefore} new favourites, ${favStations.size - stationsBefore} favourite stations, ${d.playlists.size} playlists and ${d.played.size} played marks"
     }
 
     // ---------- favourites ----------
@@ -140,6 +154,20 @@ object Store {
         val i = favorites.indexOfFirst { it.id == ep.id }
         if (i >= 0) favorites.removeAt(i) else favorites.add(0, ep)
         writeEpisodes("fav", favorites)
+    }
+
+    fun isFavStation(url: String) = favStations.contains(url)
+
+    fun toggleFavStation(url: String) {
+        if (favStations.contains(url)) favStations.remove(url) else favStations.add(0, url)
+        saveFavStations()
+        LiveStations.reorder()
+    }
+
+    private fun saveFavStations() {
+        val a = JSONArray()
+        favStations.forEach { a.put(it) }
+        sp.edit().putString("favStations", a.toString()).apply()
     }
 
     fun toggleFavSeries(name: String) {

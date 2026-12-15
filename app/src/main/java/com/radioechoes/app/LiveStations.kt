@@ -56,7 +56,12 @@ object LiveStations {
     }
 
     private fun refresh() {
-        all = LiveParse.withHealth(base, health)
+        all = LiveParse.withFavourites(LiveParse.withHealth(base, health), Store.favStations.toList())
+    }
+
+    /** Re-applies the order after a station was starred or un-starred (favourites first). */
+    fun reorder() {
+        if (base.isNotEmpty()) refresh()
     }
 
     /** A station that was tuned in successfully is moved back among the working ones. */

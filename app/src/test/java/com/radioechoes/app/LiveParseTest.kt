@@ -78,6 +78,27 @@ class LiveParseTest {
     }
 
     @Test
+    fun favourites_goFirst_keepingTheOrderInsideEachGroup() {
+        val csv = "title,location,country,genres,stream_url,status\n" +
+            "A,Internet Only,,Comedy,http://a/1,working\n" +
+            "B,Internet Only,,Comedy,http://b/1,standby\n" +
+            "C,Internet Only,,Comedy,http://c/1,working\n" +
+            "D,Internet Only,,Comedy,http://d/1,working\n"
+        val base = LiveParse.parse(csv)
+        assertEquals(listOf("A", "C", "D", "B"), base.map { it.title })
+        // no favourites: the list is unchanged
+        assertEquals(base, LiveParse.withFavourites(base, emptyList()))
+        // working favourites first, then standby favourites, then the rest
+        val out = LiveParse.withFavourites(base, listOf("http://b/1", "http://d/1"))
+        assertEquals(listOf("D", "B", "A", "C"), out.map { it.title })
+        // an address that is not in the list does nothing
+        assertEquals(base, LiveParse.withFavourites(base, listOf("http://zzz/1")))
+        // scanning and Next/Previous use working stations only, favourites first
+        assertEquals("A", LiveParse.nextStation(out, out[0].id, 1)!!.title)
+        assertEquals("D", LiveParse.nextStation(out, out.last().id, 1)!!.title)
+    }
+
+    @Test
     fun statusColumn_marksStandbyAndDropsDuplicates() {
         val csv = "title,location,country,genres,stream_url,status\n" +
             "A,Internet Only,,Comedy,http://a/1,working\n" +

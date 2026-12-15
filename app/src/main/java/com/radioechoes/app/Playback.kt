@@ -51,6 +51,11 @@ object Playback {
     private const val NP_FIRST_DELAY_MS = 12_000L
     private const val NP_POLL_MS = 30_000L
 
+    // Scan the dial: hops through the working stations, a few seconds each, until stopped.
+    private var scanJob: Job? = null
+    private const val SCAN_HOLD_MS = 10_000L
+    private const val SCAN_CONNECT_MS = 16_000L
+
     var isPlaying by mutableStateOf(false)
         private set
     var hasMedia by mutableStateOf(false)
@@ -64,6 +69,10 @@ object Playback {
     var speed by mutableFloatStateOf(1f)
         private set
     var queueIndex by mutableIntStateOf(0)
+        private set
+
+    /** True while "Scan the dial" is hopping from station to station. */
+    var scanning by mutableStateOf(false)
         private set
 
     /** What the live station says is on air now (its stream title), or "" when it doesn't say. */
@@ -306,8 +315,57 @@ object Playback {
         c.play()
     }
 
+    /**
+     * Scan the dial: plays each working station for about ten seconds (counted from when it starts to play),
+     * then moves to the next one, starting after the station now playing. Stops when the user taps a station,
+     * Pause, Previous/Next or Stop, or starts something that is not a live station.
+     */
+    fun startScan() {
+        if (controller == null) {
+            pending = { startScan() }
+            return
+        }
+        if (!LiveStations.online()) {
+            message = "There is no internet connection."
+            return
+        }
+        val from = current?.takeIf { it.isLive }?.id
+        val first = LiveParse.nextStation(LiveStations.all, from, 1) ?: return
+        scanJob?.cancel()
+        scanning = true
+        liveTried.clear()
+        startLive(first.toEpisode())
+        scanJob = scope.launch {
+            while (isActive && scanning) {
+                // Give the player a moment to drop the previous station before looking at "is playing".
+                delay(1_500)
+                var waited = 0L
+                while (isActive && scanning && !isPlaying && waited < SCAN_CONNECT_MS) {
+                    delay(500)
+                    waited += 500
+                }
+                if (!scanning) break
+                delay(SCAN_HOLD_MS)
+                if (!scanning) break
+                val cur = current
+                if (cur == null || !cur.isLive) break
+                val next = LiveParse.nextStation(LiveStations.all, cur.id, 1) ?: break
+                liveTried.clear()
+                startLive(next.toEpisode())
+            }
+            scanning = false
+        }
+    }
+
+    fun stopScan() {
+        scanning = false
+        scanJob?.cancel()
+        scanJob = null
+    }
+
     /** The user picked a live station; tapping the one that is already playing pauses/resumes it. */
     fun playLive(ep: Episode) {
+        stopScan()
         val c = controller
         if (c == null) {
             pending = { playLive(ep) }
@@ -323,6 +381,7 @@ object Playback {
 
     /** Moves to the next (+1) or previous (-1) live station that responds. */
     fun nextLive(step: Int) {
+        stopScan()
         val st = LiveParse.nextStation(LiveStations.all, current?.id, step) ?: return
         liveTried.clear()
         startLive(st.toEpisode())
@@ -433,6 +492,7 @@ object Playback {
 
     fun toggle() {
         val c = controller ?: return
+        stopScan()
         if (c.isPlaying) {
             c.pause()
         } else {
@@ -507,6 +567,7 @@ object Playback {
     }
 
     fun stop() {
+        stopScan()
         controller?.let {
             saveProgress(it)
             it.stop()

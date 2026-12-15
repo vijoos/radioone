@@ -1371,7 +1371,17 @@ fun PlayerScreen() {
                         DropdownMenuItem(text = { Text("Off") }, onClick = { Playback.setSleep(0); sleepMenu = false })
                     }
                 }
-                if (ep.isLive) RecordPill(ep)
+                if (ep.isLive) {
+                    val starred = Store.isFavStation(ep.url)
+                    IconButton(onClick = { Store.toggleFavStation(ep.url) }) {
+                        Icon(
+                            if (starred) Icons.Filled.Star else Icons.Filled.StarBorder,
+                            if (starred) "Favourite station, tap to remove" else "Add to favourite stations",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    RecordPill(ep)
+                }
                 if (!ep.isLive) IconButton(onClick = { Playback.seekTo(0) }) {
                     Icon(Icons.Filled.Replay, "Restart", tint = MaterialTheme.colorScheme.primary)
                 }

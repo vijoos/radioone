@@ -65,3 +65,8 @@ free daily episodes on OTRCAT.com.
 ## Version 2.4
 Home has a "Free daily episodes" section: the five free episodes OTRCAT.com offers each day for today, yesterday and
 two days ago, playable in the app. Thanks to OTRCAT.com.
+
+## Version 2.5
+Favourite stations: a star on each live station (in the list and in the play window) puts it at the top of the live
+list; favourites are saved in the backup file. "Scan the dial" on the live list plays each working station for about
+ten seconds and hops to the next until you tap Stop or a station.

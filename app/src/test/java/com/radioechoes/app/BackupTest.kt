@@ -24,6 +24,16 @@ class BackupTest {
     }
 
     @Test
+    fun favouriteStations_surviveABackup_andOldBackupsStillLoad() {
+        val text = Backup.export(listOf(a), emptyList(), emptyList(), emptyList(), listOf("http://x/1", "https://y/2"))
+        assertEquals(listOf("http://x/1", "https://y/2"), Backup.parse(text).favStations)
+        // a backup made before 2.5 has no station list
+        val old = Backup.export(listOf(a), emptyList(), emptyList(), emptyList())
+        val stripped = org.json.JSONObject(old).apply { remove("favStations") }.toString()
+        assertEquals(emptyList<String>(), Backup.parse(stripped).favStations)
+    }
+
+    @Test
     fun mergeEpisodes_skipsOnesYouAlreadyHave() {
         assertEquals(listOf(a, b, c), Backup.mergeEpisodes(listOf(a, b), listOf(b, c, c)))
     }

@@ -21,8 +21,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -165,12 +169,40 @@ private fun LiveStationsList() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
         )
+        ScanBar()
         if (shown.isEmpty()) {
             Center { Text("No station matches.", textAlign = TextAlign.Center) }
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(shown, key = { it.id }) { s -> LiveStationRow(s) }
             }
+        }
+    }
+}
+
+/** The "Scan the dial" button above the station list; while scanning it becomes a Stop button. */
+@Composable
+private fun ScanBar() {
+    val scanning = Playback.scanning
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FilledTonalButton(
+            onClick = { if (scanning) Playback.stopScan() else Playback.startScan() },
+            shape = RoundedCornerShape(50)
+        ) {
+            Icon(if (scanning) Icons.Filled.Pause else Icons.Filled.PlayArrow, null)
+            Spacer(Modifier.width(6.dp))
+            Text(if (scanning) "Stop scanning" else "Scan the dial")
+        }
+        if (scanning) {
+            Spacer(Modifier.width(12.dp))
+            Text(
+                "Tap a station to stay on it",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -219,6 +251,14 @@ fun LiveStationRow(s: LiveStation) {
                 if (Playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 if (Playback.isPlaying) "Playing, tap to pause" else "Paused, tap to play",
                 tint = MaterialTheme.colorScheme.primary
+            )
+        }
+        val starred = Store.isFavStation(s.url)
+        IconButton(onClick = { Store.toggleFavStation(s.url) }, modifier = Modifier.size(40.dp)) {
+            Icon(
+                if (starred) Icons.Filled.Star else Icons.Filled.StarBorder,
+                if (starred) "Favourite station, tap to remove" else "Add to favourite stations",
+                tint = if (starred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

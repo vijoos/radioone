@@ -9,7 +9,8 @@ object Backup {
         val favorites: List<Episode>,
         val favSeries: List<String>,
         val playlists: List<Playlist>,
-        val played: List<Int>
+        val played: List<Int>,
+        val favStations: List<String> = emptyList()
     )
 
     fun episodeJson(e: Episode): JSONObject {
@@ -35,7 +36,13 @@ object Backup {
         )
     }
 
-    fun export(favorites: List<Episode>, favSeries: List<String>, playlists: List<Playlist>, played: List<Int>): String {
+    fun export(
+        favorites: List<Episode>,
+        favSeries: List<String>,
+        playlists: List<Playlist>,
+        played: List<Int>,
+        favStations: List<String> = emptyList()
+    ): String {
         val root = JSONObject().put("app", "radioechoes").put("v", 1)
         val fav = JSONArray()
         favorites.forEach { fav.put(episodeJson(it)) }
@@ -53,6 +60,9 @@ object Backup {
         val pd = JSONArray()
         played.forEach { pd.put(it) }
         root.put("played", pd)
+        val fst = JSONArray()
+        favStations.forEach { fst.put(it) }
+        root.put("favStations", fst)
         return root.toString()
     }
 
@@ -65,6 +75,7 @@ object Backup {
         val fs = root.optJSONArray("favSeries")
         val pd = root.optJSONArray("played")
         val pl = root.optJSONArray("playlists")
+        val fst = root.optJSONArray("favStations")
         return Data(
             eps(root.optJSONArray("favorites")),
             if (fs == null) emptyList() else (0 until fs.length()).map { fs.getString(it) },
@@ -72,7 +83,8 @@ object Backup {
                 val o = pl.getJSONObject(it)
                 Playlist(o.getString("name"), eps(o.optJSONArray("eps")))
             },
-            if (pd == null) emptyList() else (0 until pd.length()).map { pd.getInt(it) }
+            if (pd == null) emptyList() else (0 until pd.length()).map { pd.getInt(it) },
+            if (fst == null) emptyList() else (0 until fst.length()).map { fst.getString(it) }
         )
     }
 

@@ -183,6 +183,17 @@ object LiveParse {
             if (ok == null || ok == !s.standby) s else s.copy(standby = !ok)
         }.sortedWith(compareBy<LiveStation>({ it.standby }, { it.title.lowercase() }))
 
+    /**
+     * Puts the favourite stations (by address) at the top, keeping the existing order inside each group:
+     * working favourites, standby favourites, then everything else.
+     */
+    fun withFavourites(list: List<LiveStation>, favUrls: Collection<String>): List<LiveStation> {
+        if (favUrls.isEmpty()) return list
+        val set = favUrls.toHashSet()
+        val (fav, rest) = list.partition { it.url in set }
+        return fav + rest
+    }
+
     /** The genre words used by the stations, most common first, for the filter row. */
     fun tagCounts(list: List<LiveStation>): List<Pair<String, Int>> =
         list.flatMap { it.tags.distinct() }
