@@ -82,3 +82,13 @@ ten seconds and hops to the next until you tap Stop or a station.
   show (its name and the word radio appear in the picture's own text). It is saved on the phone and the play window
   shows its credit; tap the credit to open the picture's page. Otherwise the genre artwork stays.
 
+## Version 2.7
+- Home is rebuilt around the Cover Wall: three rows of show covers drifting past. Tap a cover to play an episode of that
+  show, hold it to open the show, touch a row to stop it drifting, "Shuffle" for a new wall (it also changes every day).
+- A greeting for the time of day with a soft matching colour, and a small sign in December and October.
+- Two quick buttons: Bedtime (pick 30, 60 or 90 minutes and a kind of show; it tunes a station and sets the sleep timer)
+  and Surprise me.
+- "Next unheard": the main genre you have heard least of, with one button to tune it.
+- Your last channel and last live station, Continue listening and the seasonal card stay on Home.
+- The Dial from 2.6 is no longer used on Home (its files are still in the project but nothing calls them).
+

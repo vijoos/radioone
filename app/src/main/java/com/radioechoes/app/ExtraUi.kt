@@ -75,17 +75,9 @@ fun HomeScreen() {
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        item(key = "title") {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("RadioEchoes", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                    Text("Old time radio, any time.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IconButton(onClick = { Nav.push(Screen.Settings) }) { Icon(Icons.Filled.Settings, "Settings") }
-            }
-        }
-        item(key = "dial") { HomeDial(app) }
-        item(key = "season") { HomeSeasonCard() }
+        item(key = "header") { HomeHeader() }
+        item(key = "quick") { HomeQuickRow(app) }
+        item(key = "wall") { CoverWall() }
 
         if (cont.isNotEmpty()) {
             item(key = "c-title") { SectionTitle("Continue listening", "Clear all") { Store.clearAllResume() } }
@@ -97,6 +89,11 @@ fun HomeScreen() {
                 }
             }
         }
+
+        item(key = "radio") { HomeRadioCard(app) }
+        item(key = "live") { HomeLiveCard(app) }
+        item(key = "season") { HomeSeasonCard() }
+        item(key = "nudge") { HomeNudgeCard(app) }
         item(key = "bottom") { Spacer(Modifier.padding(8.dp)) }
     }
 }
