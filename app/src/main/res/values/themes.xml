@@ -1,7 +1,8 @@
 <resources>
     <style name="Theme.RadioEchoes" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#1A110B</item>
-        <item name="android:statusBarColor">#1A110B</item>
-        <item name="android:navigationBarColor">#261A12</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#F6F7F9</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

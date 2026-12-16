@@ -9,6 +9,7 @@ import android.graphics.Shader
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
@@ -202,7 +203,9 @@ fun EpisodeArt(ep: Episode, modifier: Modifier = Modifier) {
     val genre = Art.genreOf(ep)
     val pic = Art.artOf(ep)
     if (pic.isBlank()) {
-        GenreArt(genre, modifier)
+        // No cover from the Internet Archive: a public-domain picture from Wikimedia Commons if one was found.
+        val found = rememberCommons(ep.series, !ep.isLive && Art.covers.isNotEmpty())
+        if (found != null) CommonsImage(found, genre, modifier) else GenreArt(genre, modifier)
         return
     }
     SubcomposeAsyncImage(
@@ -215,12 +218,44 @@ fun EpisodeArt(ep: Episode, modifier: Modifier = Modifier) {
     )
 }
 
+/** A picture saved from Wikimedia Commons; the genre artwork shows while it loads or if the file cannot be read. */
+@Composable
+fun CommonsImage(found: CommonsArt.Found, genre: String, modifier: Modifier = Modifier) {
+    SubcomposeAsyncImage(
+        model = java.io.File(found.path),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier,
+        loading = { GenreArt(genre, Modifier.fillMaxSize()) },
+        error = { GenreArt(genre, Modifier.fillMaxSize()) }
+    )
+}
+
+/** The credit line under a Commons picture (tap it to open the picture's page); nothing for any other picture. */
+@Composable
+fun CommonsCredit(ep: Episode, modifier: Modifier = Modifier) {
+    if (ep.isLive || Art.artOf(ep).isNotBlank()) return
+    val found = rememberCommons(ep.series, Art.covers.isNotEmpty()) ?: return
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    androidx.compose.material3.Text(
+        "Picture: " + found.credit,
+        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        maxLines = 2,
+        modifier = modifier.then(
+            if (found.pageUrl.startsWith("https://")) Modifier.clickable { uri.openUri(found.pageUrl) } else Modifier
+        )
+    )
+}
+
 /** A series' real cover from the Internet Archive when one was found, otherwise the genre artwork. */
 @Composable
 fun SeriesArt(series: String, genre: String, modifier: Modifier = Modifier) {
     val pic = Art.coverFor(series)
     if (pic.isBlank()) {
-        GenreArt(genre, modifier)
+        val found = rememberCommons(series, Art.covers.isNotEmpty())
+        if (found != null) CommonsImage(found, genre, modifier) else GenreArt(genre, modifier)
         return
     }
     SubcomposeAsyncImage(

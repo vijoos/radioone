@@ -2,6 +2,7 @@ package com.radioechoes.app
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +68,6 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun HomeScreen() {
     val app = LocalContext.current.applicationContext
-    val today by rememberLoad("home-today") { Site.loadPage(Site.onThisDayUrl(), null, false) }
     LaunchedEffect(Unit) { Channels.ensureLoaded(app) }
     val tick = Store.resumeTick
     val cont = remember(tick, Store.history.size, Store.history.firstOrNull()?.id) {
@@ -84,10 +84,8 @@ fun HomeScreen() {
                 IconButton(onClick = { Nav.push(Screen.Settings) }) { Icon(Icons.Filled.Settings, "Settings") }
             }
         }
-        item(key = "radio") { HomeRadioCard(app) }
-        item(key = "live") { HomeLiveCard(app) }
+        item(key = "dial") { HomeDial(app) }
         item(key = "season") { HomeSeasonCard() }
-        item(key = "free") { HomeFreeSection() }
 
         if (cont.isNotEmpty()) {
             item(key = "c-title") { SectionTitle("Continue listening", "Clear all") { Store.clearAllResume() } }
@@ -99,7 +97,16 @@ fun HomeScreen() {
                 }
             }
         }
+        item(key = "bottom") { Spacer(Modifier.padding(8.dp)) }
+    }
+}
 
+/** Browse > Today: the free daily episodes from OTRCAT and the shows first broadcast on today's date. */
+@Composable
+fun TodayTab() {
+    val today by rememberLoad("home-today") { Site.loadPage(Site.onThisDayUrl(), null, false) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        item(key = "free") { HomeFreeSection() }
         item(key = "t-title") { SectionTitle("On this day in radio", "See all") { Nav.push(Screen.OnThisDay) } }
         when (val t = today) {
             is Load.Loading -> item(key = "t-load") { Spinner() }
@@ -349,13 +356,14 @@ fun BrowseScreen() {
     Column(Modifier.fillMaxSize()) {
         Header("Browse")
         TabRow(selectedTabIndex = tab) {
-            listOf("Genres", "Series", "More").forEachIndexed { i, t ->
+            listOf("Genres", "Series", "Today", "More").forEachIndexed { i, t ->
                 Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) })
             }
         }
         when (tab) {
             0 -> GenresTab()
             1 -> SeriesTab()
+            2 -> TodayTab()
             else -> MoreTab()
         }
     }
@@ -483,15 +491,26 @@ fun MoreTab() {
 
 @Composable
 fun ThemeSection() {
-    val options = listOf(2 to "Sepia, dark", 1 to "Sepia, light", 3 to "White", 4 to "Black", 0 to "Match my phone")
     Column(Modifier.padding(horizontal = 8.dp)) {
-        options.forEach { (mode, label) ->
+        ThemeCore.CHOICES.forEach { mode ->
+            val (page, accent) = themeSwatch(mode)
             Row(
                 Modifier.fillMaxWidth().clickable { Store.setTheme(mode) }.padding(horizontal = 8.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 RadioButton(selected = Store.themeMode == mode, onClick = { Store.setTheme(mode) })
-                Text(label)
+                Box(
+                    Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                        .background(page),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(accent))
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(ThemeCore.label(mode))
             }
         }
     }

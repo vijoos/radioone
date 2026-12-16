@@ -33,8 +33,8 @@ object Store {
     val playlists = mutableStateListOf<Playlist>()
     val played = mutableStateMapOf<Int, Boolean>()
 
-    /** 0 = match phone, 1 = light, 2 = dark */
-    var themeMode by mutableIntStateOf(2)
+    /** See ThemeCore: 0 = match phone, 3 = white (the default), 4 = black, 5 to 8 = the coloured looks. */
+    var themeMode by mutableIntStateOf(ThemeCore.WHITE)
         private set
     var textScale by mutableFloatStateOf(1f)
         private set
@@ -48,7 +48,9 @@ object Store {
         sp = a.getSharedPreferences("radioechoes", Context.MODE_PRIVATE)
         favorites.addAll(readEpisodes("fav"))
         history.addAll(readEpisodes("hist"))
-        themeMode = sp.getInt("theme", 2)
+        val savedTheme = if (sp.contains("theme")) sp.getInt("theme", ThemeCore.WHITE) else null
+        themeMode = ThemeCore.migrate(savedTheme)
+        if (savedTheme != null && savedTheme != themeMode) sp.edit().putInt("theme", themeMode).apply()
         genreStyle = sp.getInt("genreStyle", 0).coerceIn(0, 3)
         textScale = sp.getFloat("textScale", 1f)
         sp.getString("played", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() }.forEach { played[it] = true }
@@ -178,6 +180,12 @@ object Store {
     }
 
     // ---------- history, played marks & resume ----------
+
+    /** Empties the History list. Resume points and played marks are left alone. */
+    fun clearHistory() {
+        history.clear()
+        writeEpisodes("hist", history)
+    }
 
     fun addHistory(ep: Episode) {
         history.removeAll { it.id == ep.id }

@@ -70,3 +70,15 @@ two days ago, playable in the app. Thanks to OTRCAT.com.
 Favourite stations: a star on each live station (in the list and in the play window) puts it at the top of the live
 list; favourites are saved in the backup file. "Scan the dial" on the live list plays each working station for about
 ten seconds and hops to the next until you tap Stop or a station.
+
+## Version 2.6
+- History has a "Clear history" button (with a confirmation). Resume points and favourites stay.
+- The sepia looks are gone. The colour choices are White (the default), Midnight blue, Forest green, Burgundy, Sky blue,
+  Black and Match my phone. Anyone who had a sepia look now has White. The status and navigation bars follow the colour.
+- Home is "The Dial": swipe the dial (or use the arrows) to tune between your channels and your starred live stations,
+  tap the centre to play or pause. Continue listening stays below it. The free daily episodes and "On this day" moved to
+  Browse > Today.
+- Shows with no Internet Archive cover get a public-domain picture from Wikimedia Commons when one clearly matches the
+  show (its name and the word radio appear in the picture's own text). It is saved on the phone and the play window
+  shows its credit; tap the credit to open the picture's page. Otherwise the genre artwork stays.
+

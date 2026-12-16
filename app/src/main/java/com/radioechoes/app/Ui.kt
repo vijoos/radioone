@@ -92,6 +92,13 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.ColorScheme
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.SideEffect
+import android.app.Activity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -124,65 +131,31 @@ import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------- theme
 
-private val DarkScheme = darkColorScheme(
-    primary = Color(0xFFE8B04A),
-    onPrimary = Color(0xFF2A1604),
-    primaryContainer = Color(0xFF5A3A1A),
-    onPrimaryContainer = Color(0xFFF3E6D0),
-    secondary = Color(0xFFC77D4E),
-    secondaryContainer = Color(0xFF4A3524),
-    onSecondaryContainer = Color(0xFFF3E6D0),
-    background = Color(0xFF1A110B),
-    onBackground = Color(0xFFF3E6D0),
-    surface = Color(0xFF261A12),
-    onSurface = Color(0xFFF3E6D0),
-    surfaceVariant = Color(0xFF3A2A1E),
-    onSurfaceVariant = Color(0xFFD9C4A4),
-    outline = Color(0xFF7A6248)
-)
-
-private val LightScheme = lightColorScheme(
-    primary = Color(0xFF8A4B14),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFEBD5B0),
-    onPrimaryContainer = Color(0xFF2A1A0E),
-    secondary = Color(0xFFA85F2E),
-    secondaryContainer = Color(0xFFE3CFA9),
-    onSecondaryContainer = Color(0xFF2A1A0E),
-    background = Color(0xFFFBF3E4),
-    onBackground = Color(0xFF2A1A0E),
-    surface = Color(0xFFF3E6CE),
-    onSurface = Color(0xFF2A1A0E),
-    surfaceVariant = Color(0xFFE8D6B6),
-    onSurfaceVariant = Color(0xFF5B432B),
-    outline = Color(0xFF8A7355)
-)
-
 private val WhiteScheme = lightColorScheme(
-    primary = Color(0xFF8A4B14),
+    primary = Color(0xFF3949AB),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFF1DFC7),
-    onPrimaryContainer = Color(0xFF2A1A0E),
-    secondary = Color(0xFFA85F2E),
-    secondaryContainer = Color(0xFFEFE3D3),
-    onSecondaryContainer = Color(0xFF2A1A0E),
+    primaryContainer = Color(0xFFE3E7FA),
+    onPrimaryContainer = Color(0xFF111A4D),
+    secondary = Color(0xFF5C6BC0),
+    secondaryContainer = Color(0xFFE8EAF6),
+    onSecondaryContainer = Color(0xFF1A2050),
     background = Color(0xFFFFFFFF),
     onBackground = Color(0xFF1C1B1F),
-    surface = Color(0xFFF7F5F2),
+    surface = Color(0xFFF6F7F9),
     onSurface = Color(0xFF1C1B1F),
-    surfaceVariant = Color(0xFFEDE8E1),
-    onSurfaceVariant = Color(0xFF4E463D),
-    outline = Color(0xFF7C7368)
+    surfaceVariant = Color(0xFFE9ECF1),
+    onSurfaceVariant = Color(0xFF44474F),
+    outline = Color(0xFF74777F)
 )
 
 private val BlackScheme = darkColorScheme(
-    primary = Color(0xFFE8B04A),
-    onPrimary = Color(0xFF2A1604),
-    primaryContainer = Color(0xFF3A2A12),
-    onPrimaryContainer = Color(0xFFF3E6D0),
-    secondary = Color(0xFFC77D4E),
-    secondaryContainer = Color(0xFF2A2118),
-    onSecondaryContainer = Color(0xFFF3E6D0),
+    primary = Color(0xFF9DB7FF),
+    onPrimary = Color(0xFF0B1B4D),
+    primaryContainer = Color(0xFF1B2A5A),
+    onPrimaryContainer = Color(0xFFDDE5FF),
+    secondary = Color(0xFFB4C2F0),
+    secondaryContainer = Color(0xFF1E2230),
+    onSecondaryContainer = Color(0xFFE1E6FA),
     background = Color(0xFF000000),
     onBackground = Color(0xFFEDEDED),
     surface = Color(0xFF0D0D0D),
@@ -192,15 +165,107 @@ private val BlackScheme = darkColorScheme(
     outline = Color(0xFF5C5C5C)
 )
 
-/** Theme choices: 2 = sepia dark, 1 = sepia light, 3 = white, 4 = black, 0 = follow the phone. */
+private val MidnightScheme = darkColorScheme(
+    primary = Color(0xFF7DB4FF),
+    onPrimary = Color(0xFF06203F),
+    primaryContainer = Color(0xFF1F3A66),
+    onPrimaryContainer = Color(0xFFDCE8FF),
+    secondary = Color(0xFF5FC8D8),
+    secondaryContainer = Color(0xFF17334A),
+    onSecondaryContainer = Color(0xFFD6EEF5),
+    background = Color(0xFF0B1220),
+    onBackground = Color(0xFFE6EBF5),
+    surface = Color(0xFF121B2E),
+    onSurface = Color(0xFFE6EBF5),
+    surfaceVariant = Color(0xFF1C2842),
+    onSurfaceVariant = Color(0xFFB7C3DA),
+    outline = Color(0xFF5B6C8C)
+)
+
+private val ForestScheme = darkColorScheme(
+    primary = Color(0xFF7FD39A),
+    onPrimary = Color(0xFF07261A),
+    primaryContainer = Color(0xFF1F4A33),
+    onPrimaryContainer = Color(0xFFD7F3E1),
+    secondary = Color(0xFFC6D77A),
+    secondaryContainer = Color(0xFF26361F),
+    onSecondaryContainer = Color(0xFFECF4CF),
+    background = Color(0xFF0C1510),
+    onBackground = Color(0xFFE4EFE7),
+    surface = Color(0xFF132019),
+    onSurface = Color(0xFFE4EFE7),
+    surfaceVariant = Color(0xFF1E3226),
+    onSurfaceVariant = Color(0xFFB4CABB),
+    outline = Color(0xFF5E7867)
+)
+
+private val BurgundyScheme = darkColorScheme(
+    primary = Color(0xFFF08FA6),
+    onPrimary = Color(0xFF3D0A1B),
+    primaryContainer = Color(0xFF6A1E36),
+    onPrimaryContainer = Color(0xFFFFDCE5),
+    secondary = Color(0xFFE3B7A0),
+    secondaryContainer = Color(0xFF4A2430),
+    onSecondaryContainer = Color(0xFFFBE3EA),
+    background = Color(0xFF1A0B10),
+    onBackground = Color(0xFFF5E6EA),
+    surface = Color(0xFF25121A),
+    onSurface = Color(0xFFF5E6EA),
+    surfaceVariant = Color(0xFF3A1B28),
+    onSurfaceVariant = Color(0xFFD9BCC5),
+    outline = Color(0xFF85606C)
+)
+
+private val SkyScheme = lightColorScheme(
+    primary = Color(0xFF0B5CAD),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFCFE4FA),
+    onPrimaryContainer = Color(0xFF062B54),
+    secondary = Color(0xFF2C7FB8),
+    secondaryContainer = Color(0xFFCDE7F7),
+    onSecondaryContainer = Color(0xFF0B2E4A),
+    background = Color(0xFFF1F8FE),
+    onBackground = Color(0xFF0E1D2B),
+    surface = Color(0xFFE3F0FB),
+    onSurface = Color(0xFF0E1D2B),
+    surfaceVariant = Color(0xFFD3E6F6),
+    onSurfaceVariant = Color(0xFF3C5670),
+    outline = Color(0xFF6B8499)
+)
+
+private fun schemeFor(mode: Int, phoneDark: Boolean): ColorScheme = when (mode) {
+    ThemeCore.WHITE -> WhiteScheme
+    ThemeCore.BLACK -> BlackScheme
+    ThemeCore.MIDNIGHT -> MidnightScheme
+    ThemeCore.FOREST -> ForestScheme
+    ThemeCore.BURGUNDY -> BurgundyScheme
+    ThemeCore.SKY -> SkyScheme
+    else -> if (phoneDark) MidnightScheme else WhiteScheme
+}
+
+/** Two colours (page, accent) used for the small round swatch next to each choice in Settings. */
+fun themeSwatch(mode: Int): Pair<Color, Color> {
+    val s = schemeFor(mode, true)
+    return if (mode == ThemeCore.PHONE) MidnightScheme.background to WhiteScheme.background else s.background to s.primary
+}
+
+/** Theme choices: see ThemeCore. The status and navigation bars follow the chosen page colour. */
 @Composable
 fun RadioTheme(content: @Composable () -> Unit) {
-    val scheme = when (Store.themeMode) {
-        1 -> LightScheme
-        2 -> DarkScheme
-        3 -> WhiteScheme
-        4 -> BlackScheme
-        else -> if (isSystemInDarkTheme()) DarkScheme else LightScheme
+    val scheme = schemeFor(Store.themeMode, isSystemInDarkTheme())
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                window.statusBarColor = scheme.background.toArgb()
+                window.navigationBarColor = scheme.surface.toArgb()
+                val dark = scheme.background.luminance() < 0.5f
+                val ctl = WindowCompat.getInsetsController(window, view)
+                ctl.isAppearanceLightStatusBars = !dark
+                ctl.isAppearanceLightNavigationBars = !dark
+            }
+        }
     }
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * Store.textScale)) {
@@ -389,6 +454,30 @@ fun BrowserButton(url: String) {
     val ctx = LocalContext.current
     IconButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) {
         Icon(Icons.Filled.OpenInBrowser, "Open on the website")
+    }
+}
+
+/** Library > History: what was played, newest first, with a button to clear the list. */
+@Composable
+fun HistoryTab() {
+    val list = Store.history.toList()
+    var confirm by remember { mutableStateOf(false) }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Clear history?") },
+            text = { Text("This empties the History list and the Continue listening row on Home. Your favourites, playlists and downloads stay.") },
+            confirmButton = { TextButton(onClick = { Store.clearHistory(); confirm = false }) { Text("Clear") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } }
+        )
+    }
+    LazyColumn(Modifier.fillMaxSize()) {
+        if (list.isEmpty()) {
+            item(key = "none") { Center { Text("Nothing played yet.") } }
+        } else {
+            item(key = "clear") { SectionTitle("${list.size} played", "Clear history") { confirm = true } }
+        }
+        itemsIndexed(list, key = { _, e -> "hi:" + e.id }) { i, e -> EpisodeRow(e, list, i) }
     }
 }
 
@@ -965,13 +1054,7 @@ fun LibraryScreen() {
             1 -> DownloadsTab()
             2 -> PlaylistsTab()
             4 -> RecordingsTab()
-            else -> {
-                val list = Store.history.toList()
-                LazyColumn(Modifier.fillMaxSize()) {
-                    if (list.isEmpty()) item(key = "none") { Center { Text("Nothing played yet.") } }
-                    itemsIndexed(list, key = { _, e -> "hi:" + e.id }) { i, e -> EpisodeRow(e, list, i) }
-                }
-            }
+            else -> HistoryTab()
         }
     }
 }
@@ -1265,6 +1348,7 @@ fun PlayerScreen() {
             }
             Spacer(Modifier.weight(1f))
             EpisodeArt(ep, Modifier.fillMaxWidth(0.62f).aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
+            CommonsCredit(ep, Modifier.fillMaxWidth(0.8f).padding(top = 4.dp))
             Spacer(Modifier.padding(8.dp))
             Text(ep.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.padding(4.dp))
