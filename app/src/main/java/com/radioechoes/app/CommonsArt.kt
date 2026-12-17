@@ -35,7 +35,7 @@ object CommonsArt {
         private set
 
     private const val RETRY_MS = 14L * 24 * 3600 * 1000
-    private const val AGENT = "RadioEchoes/2.6 (personal Android app; old time radio player)"
+    private const val AGENT = "RadioOne/2.8 (personal Android app; old time radio player)"
     private val lock = Mutex()
     private val memory = HashMap<String, Found>()
     private val checkedDisk = HashSet<String>()

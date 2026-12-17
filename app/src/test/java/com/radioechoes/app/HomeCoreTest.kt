@@ -1,100 +1,59 @@
 package com.radioechoes.app
 
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeCoreTest {
-    private fun shows(n: Int, covered: Int) = (1 until n + 1).map { WallShow("Show $it", "Comedy", it <= covered) }
+    private fun st(name: String, standby: Boolean = false) =
+        LiveStation(name, "Internet only", emptyList(), "http://x/$name", "Variety", standby)
 
     @Test
-    fun wall_isTheSameForTheSameSeed_andNewForANewOne() {
-        val all = shows(80, 60)
-        val a = WallCore.choose(all, WallCore.seed(20000, 0), 30).map { it.name }
-        val b = WallCore.choose(all, WallCore.seed(20000, 0), 30).map { it.name }
-        val c = WallCore.choose(all, WallCore.seed(20000, 1), 30).map { it.name }
-        val d = WallCore.choose(all, WallCore.seed(20001, 0), 30).map { it.name }
-        assertEquals(a, b)
-        assertTrue(a != c)
-        assertTrue(a != d)
+    fun classics_matchTheWantedNames_evenWithExtrasInTheSiteName() {
+        val avail = listOf("Escape", "Gunsmoke", "The Shadow", "Dragnet", "Suspense", "X Minus One", "Lights Out")
+        assertEquals(ClassicsCore.DEFAULT_SIX, ClassicsCore.pick(avail, ClassicsCore.DEFAULT_SIX))
+        // a site name with an extra word still matches, and the shortest such name wins
+        val odd = listOf("Gunsmoke (Radio)", "Gunsmoke Gold Edition", "Shadow", "Dragnet 1950")
+        val got = ClassicsCore.pick(odd, listOf("Gunsmoke", "The Shadow", "Dragnet"), 3)
+        assertEquals(listOf("Gunsmoke (Radio)", "Shadow", "Dragnet 1950"), got)
     }
 
     @Test
-    fun wall_hasNoRepeats_prefersCovers_andNeverExceedsTheLimit() {
-        val all = shows(80, 60) + listOf(WallShow("show 3", "Drama", false), WallShow("SHOW-4!", "Drama", true))
-        val w = WallCore.choose(all, 5L, 30)
-        assertEquals(30, w.size)
-        assertEquals(30, w.map { it.name.lowercase().filter { ch -> ch.isLetterOrDigit() } }.toSet().size)
-        assertTrue(w.all { it.hasCover })
+    fun classics_fillGapsFromTheListAndNeverRepeat() {
+        val avail = listOf("Aaa", "Bbb", "Ccc", "Ddd", "Eee", "Fff", "Ggg", "Dragnet")
+        val got = ClassicsCore.pick(avail, ClassicsCore.DEFAULT_SIX)
+        assertEquals(6, got.size)
+        assertEquals(got.toSet().size, got.size)
+        assertEquals("Dragnet", got.first())
+        assertEquals(listOf("Aaa", "Bbb"), ClassicsCore.pick(listOf("Aaa", "Bbb"), ClassicsCore.DEFAULT_SIX))
+        assertEquals(emptyList<String>(), ClassicsCore.pick(emptyList(), ClassicsCore.DEFAULT_SIX))
     }
 
     @Test
-    fun wall_fillsWithPlainShowsOnlyWhenCoversAreScarce() {
-        // plenty of covers: at most a quarter of the wall is genre artwork
-        val rich = WallCore.choose(shows(80, 25), 1L, 30)
-        assertEquals(30, rich.size)
-        assertTrue(rich.count { !it.hasCover } <= 7)
-        // few covers: the wall is filled up with the rest
-        val poor = WallCore.choose(shows(80, 5), 1L, 30)
-        assertEquals(30, poor.size)
-        assertEquals(5, poor.count { it.hasCover })
-        // tiny catalogue: whatever there is
-        assertEquals(3, WallCore.choose(shows(3, 1), 1L, 30).size)
-        assertEquals(0, WallCore.choose(emptyList(), 1L, 30).size)
+    fun liveRow_putsStarredFirst_thenLastPlayed_thenWorkingOnes() {
+        val all = (1..30).map { st("S$it", standby = it % 5 == 0) }
+        val favs = listOf("http://x/S7", "http://x/S5", "http://x/S20")
+        val out = LiveRowCore.pick(all, favs, "http://x/S3", 100L)
+        assertEquals(6, out.size)
+        // working favourites, then the standby ones, then the last played
+        assertEquals(listOf("S7", "S5", "S20", "S3"), out.take(4).map { it.title })
+        assertTrue(out.drop(4).none { it.standby })
+        assertEquals(out.map { it.url }.toSet().size, out.size)
     }
 
     @Test
-    fun rows_dealEveryShowToExactlyOneRow() {
-        val tiles = WallCore.choose(shows(60, 60), 9L, 30)
-        val rows = WallCore.rows(tiles, 3)
-        assertEquals(3, rows.size)
-        assertEquals(30, rows.sumOf { it.size })
-        assertEquals(30, rows.flatten().map { it.name }.toSet().size)
-        assertTrue(rows.all { it.size == 10 })
-        assertEquals(listOf(emptyList<WallShow>(), emptyList(), emptyList()), WallCore.rows(emptyList(), 3))
-    }
-
-    @Test
-    fun nudge_picksTheLeastHeardGenre_andRotatesAmongTies() {
-        val heard = NudgeCore.GENRES.associateWith { 5 }.toMutableMap()
-        heard["Western"] = 0
-        assertEquals("Western", NudgeCore.pick(heard, 10)!!.genre)
-        assertEquals("Western", NudgeCore.pick(heard, 200)!!.genre)
-        heard["Drama"] = 0
-        val picks = (1..40).map { NudgeCore.pick(heard, it)!!.genre }.toSet()
-        assertEquals(setOf("Western", "Drama"), picks)
-        // nothing heard at all: every genre gets its turn over the year
-        val all = (1..365).map { NudgeCore.pick(emptyMap(), it)!!.genre }.toSet()
-        assertEquals(NudgeCore.GENRES.toSet(), all)
-        // the same day always gives the same suggestion
-        assertEquals(NudgeCore.pick(emptyMap(), 77)!!.genre, NudgeCore.pick(emptyMap(), 77)!!.genre)
-    }
-
-    @Test
-    fun nudge_wordsAreRightForNoneOneAndMany() {
-        assertEquals("You haven't heard any Sci-Fi yet.", NudgeCore.headline(Nudge("SciFi", 0)))
-        assertEquals("Only one Western show so far.", NudgeCore.headline(Nudge("Western", 1)))
-        assertEquals("Only 3 Western shows so far.", NudgeCore.headline(Nudge("Western", 3)))
-    }
-
-    @Test
-    fun greeting_followsTheHour_andTheSeasonGetsASign() {
-        val plain = LocalDate.of(2026, 6, 10)
-        assertEquals("Good morning", AtmosphereCore.of(5, plain).greeting)
-        assertEquals("Good morning", AtmosphereCore.of(11, plain).greeting)
-        assertEquals("Good afternoon", AtmosphereCore.of(12, plain).greeting)
-        assertEquals("Good evening", AtmosphereCore.of(17, plain).greeting)
-        assertEquals("Good night", AtmosphereCore.of(21, plain).greeting)
-        assertEquals("Still up?", AtmosphereCore.of(2, plain).greeting)
-        (0..23).forEach { assertTrue(AtmosphereCore.of(it, plain).greeting.isNotBlank()) }
-        assertEquals("", AtmosphereCore.of(9, plain).badge)
-        assertTrue(AtmosphereCore.of(9, LocalDate.of(2026, 12, 20)).badge.isNotEmpty())
-        assertTrue(AtmosphereCore.of(9, LocalDate.of(2026, 10, 20)).badge.isNotEmpty())
-        assertNotNull(AtmosphereCore.of(9, plain).tint)
-        assertFalse(AtmosphereCore.of(9, LocalDate.of(2026, 12, 20)).badge == AtmosphereCore.of(9, LocalDate.of(2026, 10, 20)).badge)
+    fun liveRow_sameSeedSameRow_newSeedNewRow_andSmallListsWork() {
+        val all = (1..60).map { st("S$it") }
+        val a = LiveRowCore.pick(all, emptyList(), "", 1L).map { it.title }
+        assertEquals(a, LiveRowCore.pick(all, emptyList(), "", 1L).map { it.title })
+        assertTrue(a != LiveRowCore.pick(all, emptyList(), "", 2L).map { it.title })
+        assertEquals(6, a.size)
+        assertEquals(2, LiveRowCore.pick(listOf(st("A"), st("B")), emptyList(), "", 1L).size)
+        assertEquals(0, LiveRowCore.pick(emptyList(), listOf("http://x/A"), "http://x/A", 1L).size)
+        // a favourite that is not in the list is ignored; the last played is only used once
+        val one = LiveRowCore.pick(listOf(st("A")), listOf("http://x/A", "http://nowhere"), "http://x/A", 1L)
+        assertEquals(1, one.size)
+        assertFalse(one.isEmpty())
     }
 }

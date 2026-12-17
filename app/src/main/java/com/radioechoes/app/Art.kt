@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
@@ -185,6 +187,12 @@ object Art {
     }
 }
 
+private val GreyFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+
+/** The filter that draws covers in black and white (or null for full colour), following the setting. */
+@Composable
+fun coverFilter(): ColorFilter? = if (Store.bwCovers) GreyFilter else null
+
 /** The default artwork for a genre: its illustrated cover. */
 @Composable
 fun GenreArt(genre: String, modifier: Modifier = Modifier) {
@@ -193,6 +201,7 @@ fun GenreArt(genre: String, modifier: Modifier = Modifier) {
         painterResource(Art.coverRes(ctx, Art.key(genre))),
         contentDescription = null,
         contentScale = ContentScale.Crop,
+        colorFilter = coverFilter(),
         modifier = modifier
     )
 }
@@ -212,6 +221,7 @@ fun EpisodeArt(ep: Episode, modifier: Modifier = Modifier) {
         model = pic,
         contentDescription = null,
         contentScale = ContentScale.Crop,
+        colorFilter = coverFilter(),
         modifier = modifier,
         loading = { GenreArt(genre, Modifier.fillMaxSize()) },
         error = { GenreArt(genre, Modifier.fillMaxSize()) }
@@ -225,6 +235,7 @@ fun CommonsImage(found: CommonsArt.Found, genre: String, modifier: Modifier = Mo
         model = java.io.File(found.path),
         contentDescription = null,
         contentScale = ContentScale.Crop,
+        colorFilter = coverFilter(),
         modifier = modifier,
         loading = { GenreArt(genre, Modifier.fillMaxSize()) },
         error = { GenreArt(genre, Modifier.fillMaxSize()) }
@@ -262,6 +273,7 @@ fun SeriesArt(series: String, genre: String, modifier: Modifier = Modifier) {
         model = pic,
         contentDescription = null,
         contentScale = ContentScale.Crop,
+        colorFilter = coverFilter(),
         modifier = modifier,
         loading = { GenreArt(genre, Modifier.fillMaxSize()) },
         error = { GenreArt(genre, Modifier.fillMaxSize()) }

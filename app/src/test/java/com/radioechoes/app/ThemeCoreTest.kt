@@ -7,27 +7,32 @@ import org.junit.Test
 
 class ThemeCoreTest {
     @Test
-    fun nothingSaved_givesWhite() {
-        assertEquals(ThemeCore.WHITE, ThemeCore.migrate(null))
+    fun nothingSaved_givesBlackAndWhiteLight() {
+        assertEquals(ThemeCore.MONO_LIGHT, ThemeCore.migrate(null, 0))
+        assertEquals(ThemeCore.MONO_LIGHT, ThemeCore.migrate(null, ThemeCore.VERSION))
     }
 
     @Test
-    fun oldSepiaChoices_moveToWhite() {
-        assertEquals(ThemeCore.WHITE, ThemeCore.migrate(1))
-        assertEquals(ThemeCore.WHITE, ThemeCore.migrate(2))
-        assertEquals(ThemeCore.WHITE, ThemeCore.migrate(99))
+    fun everythingSavedBeforeTheNewDefault_movesToBlackAndWhiteLight_once() {
+        // old sepia, white (the 2.6 and 2.7 default), or a coloured look chosen before version 2
+        for (old in listOf(1, 2, ThemeCore.WHITE, ThemeCore.MIDNIGHT, ThemeCore.BLACK, 99)) {
+            assertEquals(ThemeCore.MONO_LIGHT, ThemeCore.migrate(old, 0))
+            assertEquals(ThemeCore.MONO_LIGHT, ThemeCore.migrate(old, 1))
+        }
     }
 
     @Test
-    fun currentChoices_areKept() {
-        ThemeCore.CHOICES.forEach { assertEquals(it, ThemeCore.migrate(it)) }
+    fun choicesMadeAfterwards_areKept()  {
+        ThemeCore.CHOICES.forEach { assertEquals(it, ThemeCore.migrate(it, ThemeCore.VERSION)) }
+        assertEquals(ThemeCore.MONO_LIGHT, ThemeCore.migrate(2, ThemeCore.VERSION))
     }
 
     @Test
-    fun everyChoiceHasItsOwnLabel_andNoSepiaIsLeft() {
+    fun everyChoiceHasItsOwnLabel_blackAndWhiteComesFirst_andNoSepiaIsLeft() {
         val labels = ThemeCore.CHOICES.map { ThemeCore.label(it) }
         assertEquals(labels.size, labels.toSet().size)
         assertFalse(labels.any { it.contains("sepia", ignoreCase = true) })
-        assertTrue(ThemeCore.CHOICES.first() == ThemeCore.WHITE)
+        assertEquals(ThemeCore.MONO_LIGHT, ThemeCore.CHOICES.first())
+        assertTrue(ThemeCore.CHOICES.contains(ThemeCore.MONO_DARK))
     }
 }

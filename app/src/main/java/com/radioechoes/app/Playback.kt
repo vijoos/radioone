@@ -273,7 +273,7 @@ object Playback {
     private fun Episode.toMediaItem(): MediaItem {
         val md = MediaMetadata.Builder()
             .setTitle(title)
-            .setArtist(series.ifBlank { "RadioEchoes" })
+            .setArtist(series.ifBlank { "Radio One" })
             .setAlbumTitle(date)
         val pic = Art.artOf(this)
         if (pic.isNotBlank()) {

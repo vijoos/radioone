@@ -68,33 +68,12 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun HomeScreen() {
     val app = LocalContext.current.applicationContext
-    LaunchedEffect(Unit) { Channels.ensureLoaded(app) }
-    val tick = Store.resumeTick
-    val cont = remember(tick, Store.history.size, Store.history.firstOrNull()?.id) {
-        Store.history.filter { Store.position(it.id) > 30_000 }.take(12)
-    }
-
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        item(key = "header") { HomeHeader() }
-        item(key = "quick") { HomeQuickRow(app) }
-        item(key = "wall") { CoverWall() }
-
-        if (cont.isNotEmpty()) {
-            item(key = "c-title") { SectionTitle("Continue listening", "Clear all") { Store.clearAllResume() } }
-            item(key = "c-row") {
-                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    itemsIndexed(cont, key = { _, e -> "c" + e.id }) { i, e ->
-                        EpisodeBox(e, cont, i, onRemove = { Store.clearResume(e.id) })
-                    }
-                }
-            }
-        }
-
-        item(key = "radio") { HomeRadioCard(app) }
-        item(key = "live") { HomeLiveCard(app) }
-        item(key = "season") { HomeSeasonCard() }
-        item(key = "nudge") { HomeNudgeCard(app) }
-        item(key = "bottom") { Spacer(Modifier.padding(8.dp)) }
+        item(key = "title") { HomeTitle() }
+        item(key = "today") { HomeTodayRow() }
+        item(key = "live") { HomeLiveRow(app) }
+        item(key = "otrcat") { HomeOtrcatRow() }
+        item(key = "classics") { HomeClassicsRow() }
     }
 }
 
@@ -123,36 +102,6 @@ fun TodayTab() {
             }
         }
         item(key = "bottom") { Spacer(Modifier.padding(8.dp)) }
-    }
-}
-
-/** The front door: your last channel with one button to tune in. */
-@Composable
-fun HomeRadioCard(app: Context) {
-    val st = Channels.current
-    val playing = Playback.channelMode && Playback.isPlaying
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painterResource(iconRes(app, st?.icon ?: "radio")), contentDescription = null,
-                tint = st?.color ?: MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp)
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text("ON YOUR RADIO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                Text(st?.name ?: "Channels", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                Text(if (playing) "Playing now" else "Plays from the start of each show", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            }
-            Button(onClick = { Channels.play(app) }, enabled = st != null) {
-                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null)
-                Spacer(Modifier.width(4.dp))
-                Text(if (playing) "Pause" else "Tune in")
-            }
-        }
     }
 }
 
@@ -221,57 +170,6 @@ fun HomeFreeSection() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-    }
-}
-
-/** The last live station with one button to tune in (or a way into the station list if none was played yet). */
-@Composable
-fun HomeLiveCard(app: Context) {
-    remember {
-        LiveStations.load(app)
-        RadioTab.init(app)
-        0
-    }
-    val st = LiveStations.all.firstOrNull { it.url == RadioTab.lastLiveUrl }
-    val playing = st != null && Playback.current?.id == st.id && Playback.isPlaying
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painterResource(R.drawable.ic_src_live), contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp)
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text("LIVE RADIO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                Text(
-                    st?.title ?: "Live stations",
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Text(
-                    if (st != null) (if (playing) Playback.nowPlaying.ifEmpty { "On air now" } else "Your last station") else "${LiveStations.all.size} stations to choose from",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
-            Button(onClick = {
-                if (st != null) {
-                    Playback.playLive(st.toEpisode())
-                } else {
-                    RadioTab.choose(app, true)
-                    Nav.tab(Screen.Radio)
-                }
-            }) {
-                if (st != null) {
-                    Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null)
-                    Spacer(Modifier.width(4.dp))
-                }
-                Text(if (st == null) "Browse" else if (playing) "Pause" else "Tune in")
-            }
-        }
     }
 }
 
@@ -485,6 +383,25 @@ fun MoreTab() {
 }
 
 // ------------------------------------------------------------------ Settings
+
+/** Settings: one switch for black and white covers. */
+@Composable
+fun CoverColourRow() {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Black and white covers")
+            Text(
+                "Draws every show, station and genre picture in black and white.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        androidx.compose.material3.Switch(checked = Store.bwCovers, onCheckedChange = { Store.changeBwCovers(it) })
+    }
+}
 
 @Composable
 fun ThemeSection() {

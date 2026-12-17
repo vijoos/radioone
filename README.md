@@ -92,3 +92,16 @@ ten seconds and hops to the next until you tap Stop or a station.
 - Your last channel and last live station, Continue listening and the seasonal card stay on Home.
 - The Dial from 2.6 is no longer used on Home (its files are still in the project but nothing calls them).
 
+
+
+## Version 2.8
+- The app is now called Radio One, with a new icon (a small radio, white on black).
+- Home has four rows of up to six slideable covers, with no movement: Today (shows first broadcast on today's date),
+  Live OTR Radio (your starred stations first), OTR Cat today (the free daily episodes, with two icons at the end for
+  Yesterday and 2 days ago), and Listen to Classic Shows (six series; a tap opens the show). Nothing else is on Home.
+  The six classic shows are listed at the top of HomeCore.kt (ClassicsCore.DEFAULT_SIX) and can be changed there.
+- All covers are drawn in black and white; a switch in Settings > Appearance turns this off.
+- New looks "Black and white, light" (the default) and "Black and white, dark". Everyone moves to the light one once.
+- The seasonal themes (Christmas, Halloween) are gone everywhere.
+- Files that are no longer used are emptied rather than removed (SeasonUi, Seasons, DialUi, DialCore, HomeWall and their
+  tests); they can be deleted on GitHub whenever you like.

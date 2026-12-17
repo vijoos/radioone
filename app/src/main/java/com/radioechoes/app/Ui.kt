@@ -233,20 +233,56 @@ private val SkyScheme = lightColorScheme(
     outline = Color(0xFF6B8499)
 )
 
+private val MonoLightScheme = lightColorScheme(
+    primary = Color(0xFF000000),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFE6E6E6),
+    onPrimaryContainer = Color(0xFF000000),
+    secondary = Color(0xFF3A3A3A),
+    secondaryContainer = Color(0xFFEDEDED),
+    onSecondaryContainer = Color(0xFF111111),
+    background = Color(0xFFFFFFFF),
+    onBackground = Color(0xFF000000),
+    surface = Color(0xFFF5F5F5),
+    onSurface = Color(0xFF000000),
+    surfaceVariant = Color(0xFFE4E4E4),
+    onSurfaceVariant = Color(0xFF333333),
+    outline = Color(0xFF777777)
+)
+
+private val MonoDarkScheme = darkColorScheme(
+    primary = Color(0xFFFFFFFF),
+    onPrimary = Color(0xFF000000),
+    primaryContainer = Color(0xFF2B2B2B),
+    onPrimaryContainer = Color(0xFFFFFFFF),
+    secondary = Color(0xFFCFCFCF),
+    secondaryContainer = Color(0xFF1F1F1F),
+    onSecondaryContainer = Color(0xFFEDEDED),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFFFFFFF),
+    surface = Color(0xFF0D0D0D),
+    onSurface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFF1C1C1C),
+    onSurfaceVariant = Color(0xFFBDBDBD),
+    outline = Color(0xFF666666)
+)
+
 private fun schemeFor(mode: Int, phoneDark: Boolean): ColorScheme = when (mode) {
+    ThemeCore.MONO_LIGHT -> MonoLightScheme
+    ThemeCore.MONO_DARK -> MonoDarkScheme
     ThemeCore.WHITE -> WhiteScheme
     ThemeCore.BLACK -> BlackScheme
     ThemeCore.MIDNIGHT -> MidnightScheme
     ThemeCore.FOREST -> ForestScheme
     ThemeCore.BURGUNDY -> BurgundyScheme
     ThemeCore.SKY -> SkyScheme
-    else -> if (phoneDark) MidnightScheme else WhiteScheme
+    else -> if (phoneDark) MonoDarkScheme else MonoLightScheme
 }
 
 /** Two colours (page, accent) used for the small round swatch next to each choice in Settings. */
 fun themeSwatch(mode: Int): Pair<Color, Color> {
     val s = schemeFor(mode, true)
-    return if (mode == ThemeCore.PHONE) MidnightScheme.background to WhiteScheme.background else s.background to s.primary
+    return if (mode == ThemeCore.PHONE) MonoDarkScheme.background to MonoLightScheme.background else s.background to s.primary
 }
 
 /** Theme choices: see ThemeCore. The status and navigation bars follow the chosen page colour. */
@@ -322,7 +358,6 @@ sealed class Screen {
     object OnThisDay : Screen()
     object Settings : Screen()
     data class Genre(val name: String) : Screen()
-    data class Season(val key: String) : Screen()
     data class ArchiveItemPage(val identifier: String, val title: String) : Screen()
     data class ArchiveSearch(val query: String) : Screen()
     data class SeriesEps(val name: String) : Screen()
@@ -746,7 +781,6 @@ fun ScreenHost(s: Screen) {
         is Screen.Collections -> CollectionsScreen()
         is Screen.OnThisDay -> PageScreen("On this day in radio", Site.onThisDayUrl())
         is Screen.Genre -> GenreScreen(s.name)
-        is Screen.Season -> SeasonScreen(s.key)
         is Screen.ArchiveItemPage -> ArchiveItemScreen(s.identifier, s.title)
         is Screen.ArchiveSearch -> ArchiveSearchScreen(s.query)
         is Screen.Playlist -> PlaylistScreen(s.name)
@@ -1209,6 +1243,7 @@ fun SettingsScreen() {
         Header("Settings", onBack = { Nav.pop() })
         SectionTitle("Appearance")
         ThemeSection()
+        CoverColourRow()
         SectionTitle("Genre pictures")
         ChoiceRow(Art.STYLE_NAMES, Store.genreStyle) { i -> Store.chooseGenreStyle(i) }
         GenreStylePreview()
@@ -1229,7 +1264,7 @@ fun SettingsScreen() {
         BackupSection()
         SectionTitle("About")
         Text(
-            "A personal, unofficial app for listening to old time radio. Episodes come from the Internet Archive and RadioEchoes.com, and live stations stream directly from their own broadcasters. The free daily episodes link to OTRCAT.com. Please support RadioEchoes.com if you can.",
+            "Radio One is a personal, unofficial app for listening to old time radio. Episodes come from the Internet Archive and RadioEchoes.com, and live stations stream directly from their own broadcasters. The free daily episodes link to OTRCAT.com. Please support RadioEchoes.com if you can.",
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

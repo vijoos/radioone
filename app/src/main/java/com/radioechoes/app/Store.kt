@@ -9,6 +9,7 @@ import android.os.Environment
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.setValue
@@ -33,8 +34,8 @@ object Store {
     val playlists = mutableStateListOf<Playlist>()
     val played = mutableStateMapOf<Int, Boolean>()
 
-    /** See ThemeCore: 0 = match phone, 3 = white (the default), 4 = black, 5 to 8 = the coloured looks. */
-    var themeMode by mutableIntStateOf(ThemeCore.WHITE)
+    /** See ThemeCore: 9 = black and white, light (the default), 10 = black and white, dark, 0 = match my phone, and the coloured looks. */
+    var themeMode by mutableIntStateOf(ThemeCore.MONO_LIGHT)
         private set
     var textScale by mutableFloatStateOf(1f)
         private set
@@ -48,9 +49,13 @@ object Store {
         sp = a.getSharedPreferences("radioechoes", Context.MODE_PRIVATE)
         favorites.addAll(readEpisodes("fav"))
         history.addAll(readEpisodes("hist"))
-        val savedTheme = if (sp.contains("theme")) sp.getInt("theme", ThemeCore.WHITE) else null
-        themeMode = ThemeCore.migrate(savedTheme)
-        if (savedTheme != null && savedTheme != themeMode) sp.edit().putInt("theme", themeMode).apply()
+        val savedTheme = if (sp.contains("theme")) sp.getInt("theme", ThemeCore.MONO_LIGHT) else null
+        val savedVersion = sp.getInt("themeVer", 0)
+        themeMode = ThemeCore.migrate(savedTheme, savedVersion)
+        if (savedVersion < ThemeCore.VERSION || savedTheme != themeMode) {
+            sp.edit().putInt("theme", themeMode).putInt("themeVer", ThemeCore.VERSION).apply()
+        }
+        bwCovers = sp.getBoolean("bwCovers", true)
         genreStyle = sp.getInt("genreStyle", 0).coerceIn(0, 3)
         textScale = sp.getFloat("textScale", 1f)
         sp.getString("played", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() }.forEach { played[it] = true }
@@ -180,6 +185,15 @@ object Store {
     }
 
     // ---------- history, played marks & resume ----------
+
+    /** Whether every cover (shows, stations, genre pictures) is drawn in black and white. On by default. */
+    var bwCovers by mutableStateOf(true)
+        private set
+
+    fun changeBwCovers(on: Boolean) {
+        bwCovers = on
+        sp.edit().putBoolean("bwCovers", on).apply()
+    }
 
     /** Empties the History list. Resume points and played marks are left alone. */
     fun clearHistory() {
