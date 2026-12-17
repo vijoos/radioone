@@ -105,3 +105,14 @@ ten seconds and hops to the next until you tap Stop or a station.
 - The seasonal themes (Christmas, Halloween) are gone everywhere.
 - Files that are no longer used are emptied rather than removed (SeasonUi, Seasons, DialUi, DialCore, HomeWall and their
   tests); they can be deleted on GitHub whenever you like.
+
+## Version 2.9
+- Every Home row ends with a "View more" card: Today opens the full list of today's shows, Live OTR Radio opens the Radio
+  tab, OTR Cat opens Browse > Today, and Classic Shows opens Browse > Series.
+- Live OTR Radio shows the stations you played most recently first (the app remembers the last six), then your starred
+  stations, then a daily pick.
+- Listen to Classic Shows has one show from each of six genres (Comedy, Detective, Western, Sci-Fi, Thriller, Drama); the
+  plan is at the top of HomeCore.kt (ClassicsCore.PLAN).
+- Today is plain text cards (title, show and date), with no pictures.
+- Surprise me is back above Today, with a Continue button beside it when something is half-heard.
+- The sleep timer now fades the volume down over its last minute.

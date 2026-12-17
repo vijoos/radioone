@@ -27,6 +27,9 @@ object Store {
     val favorites = mutableStateListOf<Episode>()
     val favSeries = mutableStateListOf<String>()
 
+    /** Addresses of the last six live stations you picked, most recent first (the order of the Live row on Home). */
+    val recentStations = mutableStateListOf<String>()
+
     /** Addresses of the live stations marked with a star (shown at the top of the live list). */
     val favStations = mutableStateListOf<String>()
     val history = mutableStateListOf<Episode>()
@@ -62,6 +65,10 @@ object Store {
         try {
             val arr = JSONArray(sp.getString("favSeries", "[]"))
             for (i in 0 until arr.length()) favSeries.add(arr.getString(i))
+        } catch (e: Exception) { }
+        try {
+            val arr = JSONArray(sp.getString("recentStations", "[]"))
+            for (i in 0 until arr.length()) recentStations.add(arr.getString(i))
         } catch (e: Exception) { }
         try {
             val arr = JSONArray(sp.getString("favStations", "[]"))
@@ -161,6 +168,17 @@ object Store {
         val i = favorites.indexOfFirst { it.id == ep.id }
         if (i >= 0) favorites.removeAt(i) else favorites.add(0, ep)
         writeEpisodes("fav", favorites)
+    }
+
+    /** Remembers that a live station was just picked: it goes to the front of the recent list (six at most). */
+    fun noteStation(url: String) {
+        if (url.isBlank()) return
+        recentStations.remove(url)
+        recentStations.add(0, url)
+        while (recentStations.size > 6) recentStations.removeAt(recentStations.lastIndex)
+        val a = JSONArray()
+        recentStations.forEach { a.put(it) }
+        sp.edit().putString("recentStations", a.toString()).apply()
     }
 
     fun isFavStation(url: String) = favStations.contains(url)

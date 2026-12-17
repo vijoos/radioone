@@ -18,7 +18,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,7 +61,35 @@ fun HomeTitle() {
     }
 }
 
-/** Row 1, "Today": the shows first broadcast on today's date. */
+/** Above the rows: Surprise me, and (when something is half-heard) a button that carries on with it. */
+@Composable
+fun HomeQuickRow(app: Context) {
+    val cont = remember(Store.resumeTick, Store.history.size, Store.history.firstOrNull()?.id) {
+        Store.history.filter { Store.position(it.id) > 30_000 }.take(12)
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FilledTonalButton(onClick = { Channels.tuneMix(app) }) { Text("🎲 Surprise me") }
+        if (cont.isNotEmpty()) {
+            FilledTonalButton(onClick = { Playback.play(cont, 0) }, modifier = Modifier.weight(1f)) {
+                Text("▶ " + cont[0].title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+    Channels.status?.let {
+        Text(
+            it,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+    }
+}
+
+/** Row 1, "Today": the shows first broadcast on today's date, as plain text cards. */
 @Composable
 fun HomeTodayRow() {
     val today by rememberLoad("home-today") { Site.loadPage(Site.onThisDayUrl(), null, false) }
@@ -73,15 +105,16 @@ fun HomeTodayRow() {
                 CoverRow {
                     items(eps.size) { i ->
                         val ep = eps[i]
-                        CoverTile(ep.title, { Playback.play(eps, i) }) { m -> EpisodeArt(ep, m) }
+                        TextCard(ep.title, ep.subtitle()) { Playback.play(eps, i) }
                     }
+                    item(key = "more") { MoreTile { Nav.push(Screen.OnThisDay) } }
                 }
             }
         }
     }
 }
 
-/** Row 2, "Live OTR Radio": six live stations (your starred ones first). */
+/** Row 2, "Live OTR Radio": six live stations, the ones you played most recently first. */
 @Composable
 fun HomeLiveRow(app: Context) {
     remember {
@@ -90,8 +123,8 @@ fun HomeLiveRow(app: Context) {
         0
     }
     val seed = LocalDate.now().toEpochDay()
-    val stations = remember(LiveStations.all, Store.favStations.size, RadioTab.lastLiveUrl, seed) {
-        LiveRowCore.pick(LiveStations.all, Store.favStations.toList(), RadioTab.lastLiveUrl, seed, ROW_MAX)
+    val stations = remember(LiveStations.all, Store.recentStations.toList(), Store.favStations.size, RadioTab.lastLiveUrl, seed) {
+        LiveRowCore.pick(LiveStations.all, Store.recentStations.toList(), RadioTab.lastLiveUrl, Store.favStations.toList(), seed, ROW_MAX)
     }
     SectionTitle("Live OTR Radio")
     if (stations.isEmpty()) {
@@ -102,13 +135,19 @@ fun HomeLiveRow(app: Context) {
                 val st = stations[i]
                 CoverTile(st.title, { Playback.playLive(st.toEpisode()) }) { m -> EpisodeArt(st.toEpisode(), m) }
             }
+            item(key = "more") {
+                MoreTile {
+                    RadioTab.choose(app, true)
+                    Nav.tab(Screen.Radio)
+                }
+            }
         }
     }
 }
 
 private val OTR_WORDS = listOf("today", "yesterday", "2 days ago")
 
-/** Row 3, "OTR Cat today": the free daily episodes, with two icons at the end for the other two days. */
+/** Row 3, "OTR Cat today": the free daily episodes, with icons at the end for the other two days and View more. */
 @Composable
 fun HomeOtrcatRow() {
     var day by rememberSaveable { mutableIntStateOf(0) }
@@ -133,10 +172,16 @@ fun HomeOtrcatRow() {
             val d = others[k]
             DayTile(OtrcatSite.LABELS[d], d == 1) { day = d }
         }
+        item(key = "more") {
+            MoreTile {
+                Nav.browseTab = 2
+                Nav.tab(Screen.Browse)
+            }
+        }
     }
 }
 
-/** Row 4, "Listen to Classic Shows": six series; a tap opens the show. */
+/** Row 4, "Listen to Classic Shows": one show from each of six genres; a tap opens the show. */
 @Composable
 fun HomeClassicsRow() {
     val dir by rememberLoad("home-classics") { SeriesDirectory.load() }
@@ -145,13 +190,21 @@ fun HomeClassicsRow() {
         is Load.Loading -> RowNote("Looking for the shows…")
         is Load.Err -> RowNote("The website could not be reached just now.")
         is Load.Ok -> {
-            val names = remember(d.v) {
-                ClassicsCore.pick(d.v.sortedByDescending { it.count }.map { it.name }, ClassicsCore.DEFAULT_SIX, ROW_MAX)
+            val picks = remember(d.v) {
+                ClassicsCore.pickByGenre(d.v.map { ClassicInfo(it.name, it.genres.map { g -> Art.key(g) }.distinct(), it.count) })
             }
             CoverRow {
-                items(names.size) { i ->
-                    val n = names[i]
-                    CoverTile(n, { Nav.push(Screen.SeriesEps(n)) }) { m -> SeriesArt(n, SeriesDirectory.genreOf(n).orEmpty(), m) }
+                items(picks.size) { i ->
+                    val p = picks[i]
+                    CoverTile(p.name, { Nav.push(Screen.SeriesEps(p.name)) }, ClassicsCore.label(p.genre)) { m ->
+                        SeriesArt(p.name, p.genre, m)
+                    }
+                }
+                item(key = "more") {
+                    MoreTile {
+                        Nav.browseTab = 1
+                        Nav.tab(Screen.Browse)
+                    }
                 }
             }
         }
@@ -176,9 +229,9 @@ private fun CoverRow(content: LazyListScope.() -> Unit) {
     )
 }
 
-/** One square cover with the name over a dark strip along its bottom edge. */
+/** One square cover with the name (and, if given, a small line under it) over a dark strip along its bottom edge. */
 @Composable
-private fun CoverTile(label: String, onClick: () -> Unit, art: @Composable (Modifier) -> Unit) {
+private fun CoverTile(label: String, onClick: () -> Unit, sub: String? = null, art: @Composable (Modifier) -> Unit) {
     Box(
         Modifier
             .size(TILE)
@@ -186,7 +239,7 @@ private fun CoverTile(label: String, onClick: () -> Unit, art: @Composable (Modi
             .clickable(onClick = onClick)
     ) {
         art(Modifier.fillMaxSize())
-        Box(
+        Column(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -197,10 +250,85 @@ private fun CoverTile(label: String, onClick: () -> Unit, art: @Composable (Modi
                 label,
                 color = Color.White,
                 style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            if (sub != null) {
+                Text(
+                    sub,
+                    color = Color(0xFFDDDDDD),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
+    }
+}
+
+/** A card that is only text: the title large, the show and date small, and a play mark. No picture. */
+@Composable
+private fun TextCard(title: String, sub: String, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .width(172.dp)
+            .height(TILE)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                sub,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(Icons.Filled.PlayArrow, "Play", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+        }
+    }
+}
+
+/** The last card of every row: opens the full list for that row. */
+@Composable
+private fun MoreTile(onClick: () -> Unit) {
+    Column(
+        Modifier
+            .width(96.dp)
+            .height(TILE)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            Icons.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(34.dp)
+        )
+        Text(
+            "View more",
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(top = 4.dp)
+        )
     }
 }
 

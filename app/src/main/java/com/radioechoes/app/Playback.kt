@@ -366,6 +366,7 @@ object Playback {
     /** The user picked a live station; tapping the one that is already playing pauses/resumes it. */
     fun playLive(ep: Episode) {
         stopScan()
+        Store.noteStation(ep.url)
         val c = controller
         if (c == null) {
             pending = { playLive(ep) }
@@ -594,6 +595,7 @@ object Playback {
     private fun startLoop() {
         scope.launch {
             var tick = 0
+            var faded = false
             while (true) {
                 delay(500)
                 val c = controller
@@ -604,10 +606,22 @@ object Playback {
                     tick++
                     if (isPlaying && tick % 10 == 0) saveProgress(c)
                 }
-                if (sleepEndAt > 0 && System.currentTimeMillis() >= sleepEndAt) {
-                    sleepEndAt = 0L
-                    c?.pause()
-                    message = "Sleep timer: playback paused. Good night!"
+                if (sleepEndAt > 0) {
+                    val remaining = sleepEndAt - System.currentTimeMillis()
+                    if (remaining <= 0) {
+                        sleepEndAt = 0L
+                        c?.pause()
+                        c?.volume = 1f
+                        faded = false
+                        message = "Sleep timer: playback paused. Good night!"
+                    } else if (remaining < SleepCore.FADE_MS) {
+                        c?.volume = SleepCore.fadeVolume(remaining)
+                        faded = true
+                    }
+                } else if (faded) {
+                    // The timer was cancelled or changed during the fade: back to full volume.
+                    c?.volume = 1f
+                    faded = false
                 }
             }
         }

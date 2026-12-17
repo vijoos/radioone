@@ -68,8 +68,10 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun HomeScreen() {
     val app = LocalContext.current.applicationContext
+    LaunchedEffect(Unit) { Channels.ensureLoaded(app) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "title") { HomeTitle() }
+        item(key = "quick") { HomeQuickRow(app) }
         item(key = "today") { HomeTodayRow() }
         item(key = "live") { HomeLiveRow(app) }
         item(key = "otrcat") { HomeOtrcatRow() }
@@ -247,12 +249,12 @@ fun EpisodeBox(ep: Episode, queue: List<Episode>, index: Int, onRemove: (() -> U
 
 @Composable
 fun BrowseScreen() {
-    var tab by remember { mutableStateOf(0) }
+    val tab = Nav.browseTab
     Column(Modifier.fillMaxSize()) {
         Header("Browse")
         TabRow(selectedTabIndex = tab) {
             listOf("Genres", "Series", "Today", "More").forEachIndexed { i, t ->
-                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) })
+                Tab(selected = tab == i, onClick = { Nav.browseTab = i }, text = { Text(t) })
             }
         }
         when (tab) {

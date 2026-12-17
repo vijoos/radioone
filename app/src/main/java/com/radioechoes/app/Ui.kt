@@ -371,6 +371,9 @@ object Nav {
     var showQueue by mutableStateOf(false)
     var reloadTick by mutableStateOf(0)
 
+    /** Which Browse tab is open: 0 Genres, 1 Series, 2 Today, 3 More (Home's View more cards set this before opening Browse). */
+    var browseTab by mutableStateOf(0)
+
     fun push(s: Screen) { stack.add(s) }
     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     fun tab(s: Screen) { stack.clear(); stack.add(s) }
