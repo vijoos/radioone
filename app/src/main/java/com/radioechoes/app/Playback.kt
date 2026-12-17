@@ -277,31 +277,34 @@ object Playback {
             .setAlbumTitle(date)
         val pic = Art.artOf(this)
         if (pic.isNotBlank()) {
-            md.setArtworkUri(Uri.parse(pic))
+            md.setArtworkUri(BwArt.uriFor(pic))
         } else {
             val bytes = artFor?.invoke(this)
             if (bytes != null) md.setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
             else defaultArt?.invoke(this)?.let { md.setArtworkUri(it) }
         }
+        // An episode with its own web address that was downloaded plays from the file, so it works offline.
+        val local = if (url.isNotBlank()) Store.localFile(id) else null
         val b = MediaItem.Builder()
             .setMediaId(id.toString())
-            .setUri(if (url.isNotBlank()) url else "re://episode/$id")
+            .setUri(if (local != null) Uri.fromFile(local).toString() else if (url.isNotBlank()) url else "re://episode/$id")
             .setMediaMetadata(md.build())
-        // Recorded episodes are MP3 files; a live station's format is left for the player to work out.
-        if (!isLive) b.setMimeType(MimeTypes.AUDIO_MPEG)
+        // Episodes from the websites are MP3 files; a live station's or a podcast's format is left for the player to work out.
+        val podcast = id <= PODCAST_ID_BASE && id > PODCAST_ID_BASE - 0x4000000
+        if (!isLive && !podcast) b.setMimeType(MimeTypes.AUDIO_MPEG)
         return b.build()
     }
 
     /** Plays [list] starting at [startIndex]; tapping the episode that is already playing pauses/resumes it. */
-    fun play(list: List<Episode>, startIndex: Int) {
+    fun play(list: List<Episode>, startIndex: Int, startMs: Long? = null) {
         list.getOrNull(startIndex)?.let { if (it.isLive) { playLive(it); return } }
         val c = controller
         if (c == null) {
-            pending = { play(list, startIndex) }
+            pending = { play(list, startIndex, startMs) }
             return
         }
         val first = list.getOrNull(startIndex) ?: return
-        if (current?.id == first.id && hasMedia) {
+        if (startMs == null && current?.id == first.id && hasMedia) {
             toggle()
             return
         }
@@ -310,9 +313,17 @@ object Playback {
         tried.clear()
         val window = list.drop(startIndex).take(100)
         window.forEach { queueMap[it.id] = it }
-        c.setMediaItems(window.map { it.toMediaItem() }, 0, Store.position(first.id))
+        c.setMediaItems(window.map { it.toMediaItem() }, 0, startMs ?: Store.position(first.id))
         c.prepare()
         c.play()
+    }
+
+    /** Saves the moment now playing as a bookmark (not for live radio). */
+    fun bookmarkNow() {
+        val ep = current ?: return
+        if (ep.isLive) return
+        Store.addBookmark(ep, positionMs)
+        message = "Bookmarked at " + BookmarkCore.label(positionMs)
     }
 
     /**

@@ -12,6 +12,8 @@ class RadioApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Store.init(this)
+        Podcasts.init(this)
+        BwArt.init(this)
         Site.init(this)
         LiveStations.load(this)
         Playback.defaultArt = { ep -> Art.fileUri(this, Art.genreOf(ep)) }

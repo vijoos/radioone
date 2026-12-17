@@ -32,6 +32,9 @@ object ThemeCore {
         else -> MONO_LIGHT
     }
 
+    /** The looks that are black and white all through (the whole app is then drawn without colour). */
+    fun isMono(mode: Int): Boolean = mode == MONO_LIGHT || mode == MONO_DARK || mode == PHONE
+
     fun label(mode: Int): String = when (mode) {
         MONO_LIGHT -> "Black and white, light"
         MONO_DARK -> "Black and white, dark"

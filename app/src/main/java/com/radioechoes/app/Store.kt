@@ -27,6 +27,13 @@ object Store {
     val favorites = mutableStateListOf<Episode>()
     val favSeries = mutableStateListOf<String>()
 
+    /** Saved moments in episodes (newest first). */
+    val bookmarks = mutableStateListOf<Bookmark>()
+
+    /** Addresses of the podcast feeds you follow, and of the ones you added yourself. */
+    val followedFeeds = mutableStateListOf<String>()
+    val customFeeds = mutableStateListOf<String>()
+
     /** Addresses of the last six live stations you picked, most recent first (the order of the Live row on Home). */
     val recentStations = mutableStateListOf<String>()
 
@@ -65,6 +72,18 @@ object Store {
         try {
             val arr = JSONArray(sp.getString("favSeries", "[]"))
             for (i in 0 until arr.length()) favSeries.add(arr.getString(i))
+        } catch (e: Exception) { }
+        try {
+            val arr = JSONArray(sp.getString("bookmarks", "[]"))
+            for (i in 0 until arr.length()) bookmarks.add(Backup.bookmarkFrom(arr.getJSONObject(i)))
+        } catch (e: Exception) { }
+        try {
+            val arr = JSONArray(sp.getString("followedFeeds", "[]"))
+            for (i in 0 until arr.length()) followedFeeds.add(arr.getString(i))
+        } catch (e: Exception) { }
+        try {
+            val arr = JSONArray(sp.getString("customFeeds", "[]"))
+            for (i in 0 until arr.length()) customFeeds.add(arr.getString(i))
         } catch (e: Exception) { }
         try {
             val arr = JSONArray(sp.getString("recentStations", "[]"))
@@ -130,8 +149,10 @@ object Store {
 
     // ---------- backup ----------
 
-    fun exportAll(): String =
-        Backup.export(favorites.toList(), favSeries.toList(), playlists.toList(), played.keys.toList(), favStations.toList())
+    fun exportAll(): String = Backup.export(
+        favorites.toList(), favSeries.toList(), playlists.toList(), played.keys.toList(), favStations.toList(),
+        bookmarks.toList(), followedFeeds.toList(), customFeeds.toList(), recentStations.toList()
+    )
 
     /** Adds everything from a backup file to this phone's library. Returns a message to show. */
     fun importAll(text: String): String {
@@ -157,7 +178,24 @@ object Store {
             saveFavStations()
             LiveStations.reorder()
         }
-        return "Loaded ${favorites.size - favBefore} new favourites, ${favStations.size - stationsBefore} favourite stations, ${d.playlists.size} playlists and ${d.played.size} played marks"
+        val bmBefore = bookmarks.size
+        BookmarkCore.missing(bookmarks.toList(), d.bookmarks).forEach { bookmarks.add(it) }
+        if (bookmarks.size != bmBefore) saveBookmarks()
+        val followBefore = followedFeeds.size
+        d.followedFeeds.forEach {
+            if (!followedFeeds.contains(it)) {
+                followedFeeds.add(it)
+                Podcasts.setSeenNow(it)
+            }
+        }
+        d.customFeeds.forEach { if (!customFeeds.contains(it)) customFeeds.add(it) }
+        saveStrings("followedFeeds", followedFeeds)
+        saveStrings("customFeeds", customFeeds)
+        d.recentStations.forEach { if (!recentStations.contains(it) && recentStations.size < 6) recentStations.add(it) }
+        saveStrings("recentStations", recentStations)
+        return "Loaded ${favorites.size - favBefore} new favourites, ${favStations.size - stationsBefore} favourite stations, " +
+            "${bookmarks.size - bmBefore} bookmarks, ${followedFeeds.size - followBefore} followed podcasts, " +
+            "${d.playlists.size} playlists and ${d.played.size} played marks"
     }
 
     // ---------- favourites ----------
@@ -179,6 +217,47 @@ object Store {
         val a = JSONArray()
         recentStations.forEach { a.put(it) }
         sp.edit().putString("recentStations", a.toString()).apply()
+    }
+
+    // ---------- bookmarks and podcasts ----------
+
+    fun addBookmark(ep: Episode, posMs: Long) {
+        val n = BookmarkCore.add(bookmarks.toList(), ep, posMs, System.currentTimeMillis())
+        bookmarks.clear()
+        bookmarks.addAll(n)
+        saveBookmarks()
+    }
+
+    fun removeBookmark(b: Bookmark) {
+        bookmarks.remove(b)
+        saveBookmarks()
+    }
+
+    private fun saveBookmarks() {
+        val a = JSONArray()
+        bookmarks.forEach { a.put(Backup.bookmarkJson(it)) }
+        sp.edit().putString("bookmarks", a.toString()).apply()
+    }
+
+    private fun saveStrings(key: String, list: List<String>) {
+        val a = JSONArray()
+        list.forEach { a.put(it) }
+        sp.edit().putString(key, a.toString()).apply()
+    }
+
+    fun isFollowing(url: String) = followedFeeds.contains(url)
+
+    /** Follows or un-follows a podcast; returns true when it is followed now. */
+    fun toggleFollow(url: String): Boolean {
+        val now = if (followedFeeds.contains(url)) { followedFeeds.remove(url); false } else { followedFeeds.add(0, url); true }
+        saveStrings("followedFeeds", followedFeeds)
+        return now
+    }
+
+    fun addCustomFeed(url: String) {
+        if (customFeeds.contains(url)) return
+        customFeeds.add(0, url)
+        saveStrings("customFeeds", customFeeds)
     }
 
     fun isFavStation(url: String) = favStations.contains(url)

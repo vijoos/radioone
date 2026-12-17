@@ -116,3 +116,19 @@ ten seconds and hops to the next until you tap Stop or a station.
 - Today is plain text cards (title, show and date), with no pictures.
 - Surprise me is back above Today, with a Continue button beside it when something is half-heard.
 - The sleep timer now fades the volume down over its last minute.
+
+## Version 3.0
+- Podcasts are a third side of the Radio page (Live radio, My channels, Podcasts). The list is built in
+  (assets/podcasts.csv, 151 feeds); a feed is read only when you open it, a feed that does not work is left out of the
+  list for a week, and "+ Add" takes the address of any other podcast feed. Podcast episodes play, download and keep like
+  all others, and Search has a Podcasts choice.
+- Follow a podcast with its star: the Following filter, "new" counts on followed shows and a New list show what appeared
+  since you last looked (checked when Podcasts opens, and by "Check for new episodes now").
+- Downloaded episodes with their own web address (podcasts, OTRCAT, Internet Archive) now play from the downloaded file.
+- Bookmarks: a bookmark button in the player saves the moment; Library > Bookmarks lists them and a tap plays from there.
+- The black and white looks are now black and white all through (one layer over the whole app); the coloured looks are
+  unchanged and still in Settings. The lock screen and notification picture follow the black and white covers setting.
+- The Home row "Today" is now "This Day That Year"; its cards show the show name in bold on top, the episode below and the year.
+- The 27 stations marked standby are gone from the station list.
+- The backup file also keeps bookmarks, followed and added podcasts, and the six recent stations.
+

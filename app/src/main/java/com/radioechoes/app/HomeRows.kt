@@ -89,11 +89,11 @@ fun HomeQuickRow(app: Context) {
     }
 }
 
-/** Row 1, "Today": the shows first broadcast on today's date, as plain text cards. */
+/** Row 1, "This Day That Year": the shows first broadcast on today's date in past years, as plain text cards. */
 @Composable
 fun HomeTodayRow() {
     val today by rememberLoad("home-today") { Site.loadPage(Site.onThisDayUrl(), null, false) }
-    SectionTitle("Today")
+    SectionTitle("This Day That Year")
     when (val t = today) {
         is Load.Loading -> RowNote("Looking for today's shows…")
         is Load.Err -> RowNote("The website could not be reached just now.")
@@ -105,7 +105,8 @@ fun HomeTodayRow() {
                 CoverRow {
                     items(eps.size) { i ->
                         val ep = eps[i]
-                        TextCard(ep.title, ep.subtitle()) { Playback.play(eps, i) }
+                        val year = Regex("^\\d{4}").find(ep.date)?.value.orEmpty()
+                        TextCard(ep.series.ifBlank { ep.title }, if (ep.series.isBlank()) "" else ep.title, year) { Playback.play(eps, i) }
                     }
                     item(key = "more") { MoreTile { Nav.push(Screen.OnThisDay) } }
                 }
@@ -267,9 +268,9 @@ private fun CoverTile(label: String, onClick: () -> Unit, sub: String? = null, a
     }
 }
 
-/** A card that is only text: the title large, the show and date small, and a play mark. No picture. */
+/** A card that is only text: the show's name large and bold on top, the episode's name smaller below, the year and a play mark at the foot. */
 @Composable
-private fun TextCard(title: String, sub: String, onClick: () -> Unit) {
+private fun TextCard(series: String, episode: String, year: String, onClick: () -> Unit) {
     Column(
         Modifier
             .width(172.dp)
@@ -280,21 +281,32 @@ private fun TextCard(title: String, sub: String, onClick: () -> Unit) {
             .padding(12.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis
-        )
+        Column {
+            Text(
+                series,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (episode.isNotBlank()) {
+                Text(
+                    episode,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                sub,
-                style = MaterialTheme.typography.labelSmall,
+                year,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             Icon(Icons.Filled.PlayArrow, "Play", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))

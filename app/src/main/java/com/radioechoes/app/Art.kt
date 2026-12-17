@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -181,13 +182,19 @@ object Art {
         if (!f.exists()) {
             ctx.resources.openRawResource(coverRes(ctx, key)).use { input -> f.outputStream().use { out -> input.copyTo(out) } }
         }
-        Uri.fromFile(f)
+        if (Store.bwCovers) {
+            // the lock screen and notification follow the black and white setting too
+            val g = File(folder, "cover_${Store.genreStyle}_${key}_bw.png")
+            Uri.fromFile(if (g.exists() || BwArt.greyCopy(f, g)) g else f)
+        } else {
+            Uri.fromFile(f)
+        }
     } catch (e: Exception) {
         null
     }
 }
 
-private val GreyFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+val GreyFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 
 /** The filter that draws covers in black and white (or null for full colour), following the setting. */
 @Composable
@@ -211,6 +218,7 @@ fun GenreArt(genre: String, modifier: Modifier = Modifier) {
 fun EpisodeArt(ep: Episode, modifier: Modifier = Modifier) {
     val genre = Art.genreOf(ep)
     val pic = Art.artOf(ep)
+    LaunchedEffect(pic) { if (pic.isNotBlank()) BwArt.prefetch(pic) }
     if (pic.isBlank()) {
         // No cover from the Internet Archive: a public-domain picture from Wikimedia Commons if one was found.
         val found = rememberCommons(ep.series, !ep.isLive && Art.covers.isNotEmpty())
@@ -264,6 +272,7 @@ fun CommonsCredit(ep: Episode, modifier: Modifier = Modifier) {
 @Composable
 fun SeriesArt(series: String, genre: String, modifier: Modifier = Modifier) {
     val pic = Art.coverFor(series)
+    LaunchedEffect(pic) { if (pic.isNotBlank()) BwArt.prefetch(pic) }
     if (pic.isBlank()) {
         val found = rememberCommons(series, Art.covers.isNotEmpty())
         if (found != null) CommonsImage(found, genre, modifier) else GenreArt(genre, modifier)

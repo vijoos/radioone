@@ -35,4 +35,13 @@ class ThemeCoreTest {
         assertEquals(ThemeCore.MONO_LIGHT, ThemeCore.CHOICES.first())
         assertTrue(ThemeCore.CHOICES.contains(ThemeCore.MONO_DARK))
     }
+
+    @Test
+    fun onlyTheBlackAndWhiteLooks_areDrawnWithoutColour() {
+        assertTrue(ThemeCore.isMono(ThemeCore.MONO_LIGHT))
+        assertTrue(ThemeCore.isMono(ThemeCore.MONO_DARK))
+        assertTrue(ThemeCore.isMono(ThemeCore.PHONE))
+        listOf(ThemeCore.WHITE, ThemeCore.BLACK, ThemeCore.MIDNIGHT, ThemeCore.FOREST, ThemeCore.BURGUNDY, ThemeCore.SKY)
+            .forEach { assertFalse(ThemeCore.isMono(it)) }
+    }
 }

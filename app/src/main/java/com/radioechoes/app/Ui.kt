@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Favorite
@@ -86,6 +87,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -113,9 +115,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.res.painterResource
 import android.content.Context
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -305,7 +311,19 @@ fun RadioTheme(content: @Composable () -> Unit) {
     }
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * Store.textScale)) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme) {
+            if (ThemeCore.isMono(Store.themeMode)) Box(Modifier.fillMaxSize().greyscale()) { content() } else content()
+        }
+    }
+}
+
+/** Draws everything inside without colour, so a black and white look is black and white all through. */
+private fun Modifier.greyscale(): Modifier = drawWithContent {
+    val paint = Paint().apply { colorFilter = GreyFilter }
+    drawIntoCanvas { canvas ->
+        canvas.saveLayer(Rect(0f, 0f, size.width, size.height), paint)
+        drawContent()
+        canvas.restore()
     }
 }
 
@@ -363,6 +381,7 @@ sealed class Screen {
     data class SeriesEps(val name: String) : Screen()
     data class Collection(val slug: String, val title: String) : Screen()
     data class Playlist(val name: String) : Screen()
+    data class Podcast(val url: String) : Screen()
 }
 
 object Nav {
@@ -787,6 +806,7 @@ fun ScreenHost(s: Screen) {
         is Screen.ArchiveItemPage -> ArchiveItemScreen(s.identifier, s.title)
         is Screen.ArchiveSearch -> ArchiveSearchScreen(s.query)
         is Screen.Playlist -> PlaylistScreen(s.name)
+        is Screen.Podcast -> PodcastScreen(s.url)
         is Screen.SeriesEps -> PageScreen(
             s.name, Site.seriesUrl(s.name), defaultSeries = s.name,
             extra = {
@@ -1040,11 +1060,13 @@ fun SearchScreen() {
             PillButton("All", mode == 0) { mode = 0 }
             PillButton("RadioEchoes", mode == 1) { mode = 1 }
             PillButton("Internet Archive", mode == 2) { mode = 2 }
+            PillButton("Podcasts", mode == 3) { mode = 3 }
         }
         if (submitted.isNotBlank()) {
             when (mode) {
                 1 -> SearchResults(submitted)
                 2 -> ArchiveResults(submitted)
+                3 -> PodcastSearchResults(submitted)
                 else -> Column(Modifier.fillMaxSize()) {
                     ArchiveStrip(submitted) { mode = 2 }
                     Box(Modifier.weight(1f)) { SearchResults(submitted) }
@@ -1066,8 +1088,8 @@ fun LibraryScreen() {
         Header("Library") {
             IconButton(onClick = { Nav.push(Screen.Settings) }) { Icon(Icons.Filled.Settings, "Settings") }
         }
-        TabRow(selectedTabIndex = tab) {
-            listOf("Favorites", "Downloads", "Playlists", "History", "Recordings").forEachIndexed { i, name ->
+        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
+            listOf("Favorites", "Downloads", "Playlists", "History", "Recordings", "Bookmarks").forEachIndexed { i, name ->
                 Tab(selected = tab == i, onClick = { tab = i }) {
                     Text(name, maxLines = 1, softWrap = false, fontSize = 12.sp, modifier = Modifier.padding(vertical = 14.dp))
                 }
@@ -1091,6 +1113,7 @@ fun LibraryScreen() {
             1 -> DownloadsTab()
             2 -> PlaylistsTab()
             4 -> RecordingsTab()
+            5 -> BookmarksTab()
             else -> HistoryTab()
         }
     }
@@ -1463,6 +1486,9 @@ fun PlayerScreen() {
                             DropdownMenuItem(text = { Text("${s}x") }, onClick = { Playback.changeSpeed(s); speedMenu = false })
                         }
                     }
+                }
+                if (!ep.isLive) IconButton(onClick = { Playback.bookmarkNow() }) {
+                    Icon(Icons.Filled.Bookmark, "Save this moment as a bookmark")
                 }
                 Box {
                     val sleepText = when {

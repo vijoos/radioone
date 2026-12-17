@@ -19,22 +19,36 @@ class LiveParseTest {
         assertEquals("title", rows[0][0])
     }
 
+    /** A small list with working and standby stations (the shipped list has no standby ones any more). */
+    private fun mixedText(): String = "title,location,country,genres,stream_url,status\n" +
+        "Delta,Internet Only,,Comedy,http://d/1,working\n" +
+        "Alpha,Internet Only,,Comedy,http://a/1,working\n" +
+        "Golf,Internet Only,,Comedy,http://g/1,standby\n" +
+        "Charlie,Internet Only,,Comedy,http://c/1,working\n" +
+        "Echo,Internet Only,,Comedy,http://e/1,standby\n" +
+        "Bravo,Internet Only,,Comedy,http://b/1,working\n" +
+        "Foxtrot,Internet Only,,Comedy,http://f/1,standby\n"
+
     @Test
-    fun stations_areReadAndSorted() {
+    fun shippedStations_areAllWorkingOnes_readAndSorted() {
         val list = LiveParse.parse(stationsText())
-        assertTrue(list.size >= 100)
-        val firstStandby = list.indexOfFirst { it.standby }
-        val working = list.take(firstStandby).map { it.title.lowercase() }
-        val standby = list.drop(firstStandby).map { it.title.lowercase() }
-        assertEquals(working.sorted(), working)
-        assertEquals(standby.sorted(), standby)
-        assertTrue(list.drop(firstStandby).all { it.standby })
+        assertTrue("expected the whole list, got ${list.size}", list.size >= 90)
+        assertTrue("the shipped list has no standby stations", list.none { it.standby })
+        val titles = list.map { it.title.lowercase() }
+        assertEquals(titles.sorted(), titles)
         assertTrue(list.all { it.url.startsWith("http://") || it.url.startsWith("https://") })
     }
 
     @Test
+    fun mixedList_isSortedWorkingFirstThenStandby() {
+        val list = LiveParse.parse(mixedText())
+        assertEquals(listOf("Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf"), list.map { it.title })
+        assertEquals(listOf(false, false, false, false, true, true, true), list.map { it.standby })
+    }
+
+    @Test
     fun standbyStations_comeLastAndAreSkippedWhenMovingOn() {
-        val list = LiveParse.parse(stationsText())
+        val list = LiveParse.parse(mixedText())
         val working = list.filter { !it.standby }
         assertTrue(working.isNotEmpty() && list.any { it.standby })
         val a = working.first()
@@ -49,7 +63,7 @@ class LiveParseTest {
 
     @Test
     fun autoSkip_stepsThroughTheListGreyOrNot() {
-        val list = LiveParse.parse(stationsText())
+        val list = LiveParse.parse(mixedText())
         val firstGrey = list.first { it.standby }
         val lastWorking = list.last { !it.standby }
         // from the last working station the very next one is the first grey station

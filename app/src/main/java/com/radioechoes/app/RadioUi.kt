@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,9 +49,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** Remembers which side of the Radio tab was open last: the live stations or your own channels. */
+/** Remembers which side of the Radio tab was open last: live stations, your own channels, or podcasts. */
 object RadioTab {
-    var live by mutableStateOf(true)
+    /** 0 = live stations, 1 = my channels, 2 = podcasts. */
+    var side by mutableIntStateOf(0)
+
+    val live: Boolean get() = side == 0
 
     /** The address of the live station played last (shown as a card on Home). */
     var lastLiveUrl by mutableStateOf("")
@@ -60,7 +64,7 @@ object RadioTab {
         if (loaded) return
         loaded = true
         val sp = ctx.getSharedPreferences("channels", Context.MODE_PRIVATE)
-        live = sp.getBoolean("radio_live", true)
+        side = sp.getInt("radio_side", if (sp.getBoolean("radio_live", true)) 0 else 1).coerceIn(0, 2)
         lastLiveUrl = sp.getString("last_live", "").orEmpty()
     }
 
@@ -69,13 +73,15 @@ object RadioTab {
         ctx.getSharedPreferences("channels", Context.MODE_PRIVATE).edit().putString("last_live", url).apply()
     }
 
-    fun choose(ctx: Context, liveSide: Boolean) {
-        live = liveSide
-        ctx.getSharedPreferences("channels", Context.MODE_PRIVATE).edit().putBoolean("radio_live", liveSide).apply()
+    fun chooseSide(ctx: Context, s: Int) {
+        side = s.coerceIn(0, 2)
+        ctx.getSharedPreferences("channels", Context.MODE_PRIVATE).edit().putInt("radio_side", side).apply()
     }
+
+    fun choose(ctx: Context, liveSide: Boolean) = chooseSide(ctx, if (liveSide) 0 else 1)
 }
 
-/** The Radio tab: a toggle between the live stations and your own channels (Internet Archive + RadioEchoes). */
+/** The Radio tab: live stations, your own channels (Internet Archive + RadioEchoes), and podcasts. */
 @Composable
 fun RadioScreen() {
     val ctx = LocalContext.current.applicationContext
@@ -87,7 +93,11 @@ fun RadioScreen() {
     Column(Modifier.fillMaxSize()) {
         RadioToggle()
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (RadioTab.live) LiveStationsList() else ChannelsScreen()
+            when (RadioTab.side) {
+                0 -> LiveStationsList()
+                1 -> ChannelsScreen()
+                else -> PodcastsPanel()
+            }
         }
     }
 }
@@ -103,8 +113,9 @@ private fun RadioToggle() {
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(4.dp)
     ) {
-        PillButton("Live radio", RadioTab.live, Modifier.weight(1f)) { RadioTab.choose(ctx, true) }
-        PillButton("My channels", !RadioTab.live, Modifier.weight(1f)) { RadioTab.choose(ctx, false) }
+        PillButton("Live radio", RadioTab.side == 0, Modifier.weight(1f)) { RadioTab.chooseSide(ctx, 0) }
+        PillButton("My channels", RadioTab.side == 1, Modifier.weight(1f)) { RadioTab.chooseSide(ctx, 1) }
+        PillButton("Podcasts", RadioTab.side == 2, Modifier.weight(1f)) { RadioTab.chooseSide(ctx, 2) }
     }
 }
 

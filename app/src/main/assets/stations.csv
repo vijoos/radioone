@@ -4,27 +4,13 @@ title,location,location2,country,genres,stream_url,image_url,status
 1940s Home Service OTR,Internet Only,,Internet Only,Old Time Radio,https://cast2.asurahosting.com/proxy/1940sradio/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 1940s Station,Internet Only,,United Kingdom,40s,https://uk3.internet-radio.com/proxy/1940sradio/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 ABN Antioch OTR,Internet Only,,United States,Radio Drama,https://s6.yesstreaming.net:18000/listen,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-ACB Treasure Trove,Washington DC,,United States,Radio Drama,https://streaming.live365.com/a17972,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
 AM 1580 Rumsey Retro Radio,Internet Only,,Canada,Old Time Radio,https://maggie.torontocast.com:9004/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Amazing Tales,Internet Only,,United States,Old Time Radio,https://riradtke.radioca.st/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 American Gold Old Time Radio,Internet Only,,United States,Old Time Radio,https://cast2.asurahosting.com/proxy/americangold/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 American Legend Old Time Radio,Internet Only,,United States,Old Time Radio,https://server10.reliastream.com/proxy/starcrea?mp=/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-American OTR Old Time Christmas,Internet Only,,United States,Old Time Radio,https://das-edge93-live365-dal05.cdnstream.com/a41126,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-American OTR Old Time Variety,Internet Only,,United States,Old Time Radio,https://das-edge93-live365-dal05.cdnstream.com/a81991,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-American OTR The Mistery Channel,Internet Only,,United States,Old Time Radio,https://das-edge16-live365-dal02.cdnstream.com/a06481,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-Americas OTR 24/7 Gunsmoke,Internet Only,,United States,Old Time Radio,https://das-edge93-live365-dal05.cdnstream.com/a68303,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-Americas OTR Comedy,Chicago,,United States,Old Time Radio|Comedy,https://das-edge93-live365-dal05.cdnstream.com/a29044,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-Americas OTR DramaClassics,Chicago,,United States,Old Time Radio,https://das-edge15-live365-dal02.cdnstream.com/a07058,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-Americas OTR Jack Benny,Chicago,,United States,Old Time Radio,https://das-edge93-live365-dal05.cdnstream.com/a70946,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-Americas OTR Mystery Theatre,Chicago,,United States,Old Time Radio,https://das-edge16-live365-dal02.cdnstream.com/a46348,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-Americas OTR Old Time Crime,Chicago,,United States,Old Time Radio,https://das-edge93-live365-dal05.cdnstream.com/a19446,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-Americas OTR Old Valve Sherlock Holmes,Internet Only,,United States,Old Time Radio,https://das-edge15-live365-dal02.cdnstream.com/a49617,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-Americas OTR Sci Fi,Chicago,,United States,Old Time Radio,https://das-edge93-live365-dal05.cdnstream.com/a23725,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-Americas OTR Western,Chicago,,United States,Old Time Radio,https://das-edge93-live365-dal05.cdnstream.com/a23179,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
 Antioch OTR,Internet Only,,United States,Nostalgia|Drama,https://s6.yesstreaming.net:18000/listen,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,duplicate
 Audio Drama Radio,Internet Only,,Belgium,Old Time Radio|English,https://stream1.fritske.be/stream2,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Audio Noir,Internet Only,,United States,Old Time Radio,http://streams.audionoir.com:8000/noir,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Boston Comedy,Internet Only,,United States,Old Time Radio,http://das-edge63-live365-dal03.cdnstream.com/a56465,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
 Box Old Time Radio,Internet Only,,United Kingdom,Old Time Radio,https://boxradio-edge-08.streamafrica.net/otr,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Bygolly Old Time Radio,Internet Only,,United States,Nostalgia,https://securestreams5.autopo.st:1854/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Christmas Old Time,Internet Only,,United States,Christmas|OTR,https://stream.zeno.fm/atyk4hy5h18uv,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
@@ -38,10 +24,8 @@ Creepy Tales OTR,Internet Only,,United States,Old Time Radio,https://mercury.rel
 Crime Fighter Detectives,Internet Only,,United States,Old Time Radio,https://hemnos.cdnstream.com/1665_32,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Crime Time Radio USA,Internet Only,,United States,Old Time Radio,https://fwd.autopo.st/crimetime,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Crimetime Old Time Radio,Internet Only,,United States,Old Time Radio,http://46.4.40.246:9195/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Crypt Theater,Internet Only,,Internet Only,Old Time Radio,http://das-edge93-live365-dal05.cdnstream.com/a29186,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
 Dieselpunk Industries Radio,Internet Only,,United States,Old Time Radio,http://s7.voscast.com:7730/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Fibber McGee and Molly,Internet Only,,Internet Only,Old Time Radio,http://s6.voscast.com:9920,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Great Old Time,Internet Only,,United States,Old Time Radio,http://das-edge62-live365-dal03.cdnstream.com/a05155,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
 Gunsmoke Wild West,Internet Only,,United States,Old Time Radio,http://69.162.73.34:8084/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Hanks Gumshoe OTR,Internet Only,,United States,Radio Drama,https://s21.myradiostream.com/:9714/listen.mp3,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Hanks Old Time Radio,Internet Only,,United States,Old Time Radio,https://s1.myradiostream.com/:4962/listen.mp3/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
@@ -64,7 +48,6 @@ Old Time Radio Christmas KXMA 2,Internet Only,,United States,Old Time Radio,http
 Old Time Radio Now,Internet Only,,United States,Old Time Radio,http://albireo.shoutca.st:9195/stream/1/,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Old Time Radio USA,Internet Only,,United States,Nostalgia,https://fwd.autopo.st/otrusa,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Old Time Tales Channel,Internet Only,,United States,SciFi|Old Time Radio,http://hemnos.cdnstream.com/1666_32,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Old Timer Radio,Internet Only,,United States,Old Time Radio,https://a.tunzilla.com/http://s3.voscast.com:11030/;stream.mp3,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
 Once More,Internet Only,,United States,Oldies Music|Talk,https://ice66.securenetsystems.net/ROM,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 OTR Now Radio Program,Internet Only,,United States,Radio Drama,https://playerservices.streamtheworld.com/api/livestream-redirect/WFATFM.mp3,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Patriot Old Time Radio,Internet Only,,United States,Oldies Music|Nostalgia,http://s2.voscast.com:9170,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
@@ -96,18 +79,13 @@ ROK Classic Saturn X,London,,United Kingdom,Radio Drama,https://streaming05.live
 ROK Classic Science Fiction Channel,London,,United Kingdom,Radio Drama,https://streaming05.liveboxstream.uk/proxy/roksta12/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Rumsey Retro,Internet Only,,United States,Old Time Radio,https://jenny.torontocast.com:8042/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Saturn X Radio Radio Network,Internet Only,,Internet Only,Old Time Radio,https://streaming05.liveboxstream.uk/proxy/jondre03/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Sounds from the Ether,Internet Only,,United States,Old Time Radio,http://das-edge15-live365-dal02.cdnstream.com/a44024,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-Stateside 40s,Internet Only,,United States,30s|40s|OTR,http://das-edge15-live365-dal02.cdnstream.com/a18205,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-SUSPENSE Radio,Internet Only,,United States,Old Time Radio,https://fwd.autopo.st/suspense,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
 The 30s and 40s M4D Radio,Internet Only,,United States,Oldies,https://s2.radio.co/sf0e4f0fe8/listen,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-The Grand Old Gospel,Internet Only,,United States,Old Time Radio,http://das-edge62-live365-dal03.cdnstream.com/a74012,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
 The UK 1940s,Internet Only,,United Kingdom,40s|Big Band|Old Time Radio,https://solid2.streamupsolutions.com/proxy/rsbudoyu?mp=/;type=mp3,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Theater Channel,Internet Only,,United States,Radio Drama|Oldies,https://kea.cdnstream.com/1295_128,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Theater of Mind Crime Detectives,Phoenix,,United States,Old Time Radio,https://mercury.reliastream.com/proxy/jared124?mp=/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Theater of Mind Gunsmoke,Phoenix,,United States,Old Time Radio,https://s6.reliastream.com/proxy/jared1?mp=/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Theater of Mind Suspense,Phoenix,,United States,Old Time Radio,https://s6.reliastream.com/proxy/jared/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Theater of Mind Wild West Tales,Phoenix,,United States,Old Time Radio,https://mercury.reliastream.com/proxy/jared123/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Time Machine,Internet Only,,United States,Nostalgia|Big Band,https://stationwfos.whro.org/128,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
 Vintage Broadcast,Internet Only,,United States,Old Time Radio,https://s9.myradiostream.com:8724/;;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Vintage Rokit 1940s,London,,United Kingdom,40s|Old Time Radio,http://streaming06.liveboxstream.uk:8256/stream2/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 WALM Old Time Radio,Internet Only,,United States,Oldies,https://icecast.walmradio.com:8443/otr_opus,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
@@ -115,11 +93,6 @@ WHAX Spinning Old Time and Big Band,Internet Only,,United States,Oldies|Old Time
 Wild West OTR Channel,Internet Only,,United States,Talk|Oldies Music,https://kea.cdnstream.com/1838_32,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Wild West Tales Western Classics,Internet Only,,United States,Old Time Radio,http://135.148.122.113:8109/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 WMFH 95.5 FM,Columbus MS,,United States,Talk|Variety|Radio Drama,http://chrishoward.gtrwireless.com:8000/WMFHLP,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-WRCW Comedy Time,Boones Mill,,United States,Old Time Radio,http://das-edge62-live365-dal03.cdnstream.com/a67881,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-WRCW Crime Dragnet,Boones Mill,,United States,Old Time Radio,http://das-edge93-live365-dal05.cdnstream.com/a48993,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-WRCW CRIME STORY,Internet Only,,United States,Old Time Radio,http://das-edge93-live365-dal05.cdnstream.com/a60381,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-WRCW RADIO HOME OF GUNSMOKE,Internet Only,,Internet Only,Old Time Radio,http://das-edge93-live365-dal05.cdnstream.com/a64449,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
-WRCW RADIO HOME OF Old Time Westerns,Internet Only,,United States,Old Time Radio,http://das-edge93-live365-dal05.cdnstream.com/a75141,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,standby
 WZQR Gold Big Band,Internet Only,,United States,Oldies,https://c3.radioboss.fm:18065/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Yesterday USA Radio Blue,Internet Only,,United States,Nostalgia|Standards,https://broadcast.classicairwaves.com/listen/yusa_blue/live.mp3,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Yesterday USA Radio Red,Internet Only,,United States,Radio Drama,https://broadcast.classicairwaves.com/listen/classic_radio_network/live.mp3,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working

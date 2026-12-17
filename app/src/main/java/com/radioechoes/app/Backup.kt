@@ -10,8 +10,16 @@ object Backup {
         val favSeries: List<String>,
         val playlists: List<Playlist>,
         val played: List<Int>,
-        val favStations: List<String> = emptyList()
+        val favStations: List<String> = emptyList(),
+        val bookmarks: List<Bookmark> = emptyList(),
+        val followedFeeds: List<String> = emptyList(),
+        val customFeeds: List<String> = emptyList(),
+        val recentStations: List<String> = emptyList()
     )
+
+    fun bookmarkJson(b: Bookmark): JSONObject = JSONObject().put("ep", episodeJson(b.ep)).put("p", b.posMs).put("at", b.atMs)
+
+    fun bookmarkFrom(o: JSONObject): Bookmark = Bookmark(episodeFrom(o.getJSONObject("ep")), o.optLong("p"), o.optLong("at"))
 
     fun episodeJson(e: Episode): JSONObject {
         val o = JSONObject()
@@ -41,7 +49,11 @@ object Backup {
         favSeries: List<String>,
         playlists: List<Playlist>,
         played: List<Int>,
-        favStations: List<String> = emptyList()
+        favStations: List<String> = emptyList(),
+        bookmarks: List<Bookmark> = emptyList(),
+        followedFeeds: List<String> = emptyList(),
+        customFeeds: List<String> = emptyList(),
+        recentStations: List<String> = emptyList()
     ): String {
         val root = JSONObject().put("app", "radioechoes").put("v", 1)
         val fav = JSONArray()
@@ -63,6 +75,17 @@ object Backup {
         val fst = JSONArray()
         favStations.forEach { fst.put(it) }
         root.put("favStations", fst)
+        val bm = JSONArray()
+        bookmarks.forEach { bm.put(bookmarkJson(it)) }
+        root.put("bookmarks", bm)
+        fun strings(key: String, list: List<String>) {
+            val a = JSONArray()
+            list.forEach { a.put(it) }
+            root.put(key, a)
+        }
+        strings("followedFeeds", followedFeeds)
+        strings("customFeeds", customFeeds)
+        strings("recentStations", recentStations)
         return root.toString()
     }
 
@@ -76,6 +99,14 @@ object Backup {
         val pd = root.optJSONArray("played")
         val pl = root.optJSONArray("playlists")
         val fst = root.optJSONArray("favStations")
+        fun strings(key: String): List<String> {
+            val a = root.optJSONArray(key) ?: return emptyList()
+            return (0 until a.length()).map { a.getString(it) }
+        }
+        val bmArr = root.optJSONArray("bookmarks")
+        val bms = if (bmArr == null) emptyList() else (0 until bmArr.length()).mapNotNull {
+            try { bookmarkFrom(bmArr.getJSONObject(it)) } catch (e: Exception) { null }
+        }
         return Data(
             eps(root.optJSONArray("favorites")),
             if (fs == null) emptyList() else (0 until fs.length()).map { fs.getString(it) },
@@ -84,7 +115,8 @@ object Backup {
                 Playlist(o.getString("name"), eps(o.optJSONArray("eps")))
             },
             if (pd == null) emptyList() else (0 until pd.length()).map { pd.getInt(it) },
-            if (fst == null) emptyList() else (0 until fst.length()).map { fst.getString(it) }
+            if (fst == null) emptyList() else (0 until fst.length()).map { fst.getString(it) },
+            bms, strings("followedFeeds"), strings("customFeeds"), strings("recentStations")
         )
     }
 
