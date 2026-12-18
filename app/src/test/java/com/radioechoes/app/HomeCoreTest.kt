@@ -88,4 +88,50 @@ class HomeCoreTest {
         assertEquals(1, one.size)
         assertFalse(one.isEmpty())
     }
+
+    @Test
+    fun classicsCache_keepsTheShowsBetweenLaunches() {
+        val picks = listOf(ClassicPick("Dragnet", "Detective"), ClassicPick("X Minus One", "SciFi"), ClassicPick("The Jack Benny Program", "Comedy"))
+        val text = ClassicsCache.encode(picks, 1_700_000_000_000L)
+        val back = ClassicsCache.decode(text)
+        assertEquals(1_700_000_000_000L, back!!.first)
+        assertEquals(listOf("Dragnet", "X Minus One", "The Jack Benny Program"), back.second.map { it.name })
+        assertEquals(listOf("Detective", "SciFi", "Comedy"), back.second.map { it.genre })
+        // nothing, rubbish or a list without shows give nothing
+        assertEquals(null, ClassicsCache.decode(""))
+        assertEquals(null, ClassicsCache.decode("not a time\nA\tB"))
+        assertEquals(null, ClassicsCache.decode("1700000000000\n"))
+        // odd characters in a name cannot break the saved text
+        val odd = ClassicsCache.decode(ClassicsCache.encode(listOf(ClassicPick("Tab\there\nand line", "Drama")), 5L))
+        assertEquals(1, odd!!.second.size)
+        assertEquals("Drama", odd.second[0].genre)
+    }
+
+    @Test
+    fun classicsCache_isStaleAfterAWeek_orWhenTheClockWentBack() {
+        val now = 10_000_000_000_000L
+        assertFalse(ClassicsCache.isStale(now - 1000, now))
+        assertFalse(ClassicsCache.isStale(now - ClassicsCache.MAX_AGE_MS + 1, now))
+        assertTrue(ClassicsCache.isStale(now - ClassicsCache.MAX_AGE_MS, now))
+        assertTrue(ClassicsCache.isStale(0L, now))
+        assertTrue(ClassicsCache.isStale(now + 5000, now))
+    }
+
+    @Test
+    fun ttlCache_givesBackFreshResultsOnly_andStaysSmall() {
+        val c = TtlCache()
+        val t0 = 1_000_000L
+        c.put("a", t0, listOf(1, 2, 3))
+        assertEquals(listOf(1, 2, 3), c.get<List<Int>>("a", t0 + 5_000, 600_000))
+        assertEquals(null, c.get<List<Int>>("a", t0 + 600_000, 600_000))      // too old: gone
+        assertEquals(null, c.get<List<Int>>("a", t0 + 5_000, 600_000))        // and stays gone
+        assertEquals(null, c.get<String>("never", t0, 600_000))
+        c.put("b", t0, "x")
+        assertEquals(null, c.get<String>("b", t0 - 10, 600_000))              // a clock that went back is not trusted
+        for (i in 1..200) c.put("k$i", t0 + i, i)
+        var kept = 0
+        for (i in 1..200) if (c.get<Int>("k$i", t0 + 300, 600_000) != null) kept++
+        assertTrue("the cache must not grow without limit, kept $kept", kept <= 61)
+        assertEquals(200, c.get<Int>("k200", t0 + 300, 600_000))
+    }
 }

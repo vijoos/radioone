@@ -55,6 +55,17 @@ class BackupTest {
     }
 
     @Test
+    fun removedPodcasts_surviveABackup() {
+        val text = Backup.export(
+            listOf(a), emptyList(), emptyList(), emptyList(), emptyList(),
+            emptyList(), emptyList(), emptyList(), emptyList(), listOf("https://dead.example/1.xml", "https://dead.example/2.xml")
+        )
+        assertEquals(listOf("https://dead.example/1.xml", "https://dead.example/2.xml"), Backup.parse(text).removedFeeds)
+        val old = org.json.JSONObject(text).apply { remove("removedFeeds") }.toString()
+        assertTrue(Backup.parse(old).removedFeeds.isEmpty())
+    }
+
+    @Test
     fun mergeEpisodes_skipsOnesYouAlreadyHave() {
         assertEquals(listOf(a, b, c), Backup.mergeEpisodes(listOf(a, b), listOf(b, c, c)))
     }

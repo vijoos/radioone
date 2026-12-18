@@ -30,6 +30,9 @@ object Store {
     /** Saved moments in episodes (newest first). */
     val bookmarks = mutableStateListOf<Bookmark>()
 
+    /** Addresses of the podcast feeds you removed from the list (they stay out until you restore them). */
+    val removedFeeds = mutableStateListOf<String>()
+
     /** Addresses of the podcast feeds you follow, and of the ones you added yourself. */
     val followedFeeds = mutableStateListOf<String>()
     val customFeeds = mutableStateListOf<String>()
@@ -65,7 +68,6 @@ object Store {
         if (savedVersion < ThemeCore.VERSION || savedTheme != themeMode) {
             sp.edit().putInt("theme", themeMode).putInt("themeVer", ThemeCore.VERSION).apply()
         }
-        bwCovers = sp.getBoolean("bwCovers", true)
         genreStyle = sp.getInt("genreStyle", 0).coerceIn(0, 3)
         textScale = sp.getFloat("textScale", 1f)
         sp.getString("played", "").orEmpty().split(',').mapNotNull { it.toIntOrNull() }.forEach { played[it] = true }
@@ -76,6 +78,10 @@ object Store {
         try {
             val arr = JSONArray(sp.getString("bookmarks", "[]"))
             for (i in 0 until arr.length()) bookmarks.add(Backup.bookmarkFrom(arr.getJSONObject(i)))
+        } catch (e: Exception) { }
+        try {
+            val arr = JSONArray(sp.getString("removedFeeds", "[]"))
+            for (i in 0 until arr.length()) removedFeeds.add(arr.getString(i))
         } catch (e: Exception) { }
         try {
             val arr = JSONArray(sp.getString("followedFeeds", "[]"))
@@ -151,7 +157,7 @@ object Store {
 
     fun exportAll(): String = Backup.export(
         favorites.toList(), favSeries.toList(), playlists.toList(), played.keys.toList(), favStations.toList(),
-        bookmarks.toList(), followedFeeds.toList(), customFeeds.toList(), recentStations.toList()
+        bookmarks.toList(), followedFeeds.toList(), customFeeds.toList(), recentStations.toList(), removedFeeds.toList()
     )
 
     /** Adds everything from a backup file to this phone's library. Returns a message to show. */
@@ -193,6 +199,8 @@ object Store {
         saveStrings("customFeeds", customFeeds)
         d.recentStations.forEach { if (!recentStations.contains(it) && recentStations.size < 6) recentStations.add(it) }
         saveStrings("recentStations", recentStations)
+        d.removedFeeds.forEach { if (!removedFeeds.contains(it)) removedFeeds.add(it) }
+        saveStrings("removedFeeds", removedFeeds)
         return "Loaded ${favorites.size - favBefore} new favourites, ${favStations.size - stationsBefore} favourite stations, " +
             "${bookmarks.size - bmBefore} bookmarks, ${followedFeeds.size - followBefore} followed podcasts, " +
             "${d.playlists.size} playlists and ${d.played.size} played marks"
@@ -254,6 +262,21 @@ object Store {
         return now
     }
 
+    /** Takes a podcast out of the list for good (it is also un-followed); [restoreRemovedFeeds] brings them all back. */
+    fun removeFeed(url: String) {
+        if (!removedFeeds.contains(url)) removedFeeds.add(url)
+        followedFeeds.remove(url)
+        customFeeds.remove(url)
+        saveStrings("removedFeeds", removedFeeds)
+        saveStrings("followedFeeds", followedFeeds)
+        saveStrings("customFeeds", customFeeds)
+    }
+
+    fun restoreRemovedFeeds() {
+        removedFeeds.clear()
+        saveStrings("removedFeeds", removedFeeds)
+    }
+
     fun addCustomFeed(url: String) {
         if (customFeeds.contains(url)) return
         customFeeds.add(0, url)
@@ -283,14 +306,8 @@ object Store {
 
     // ---------- history, played marks & resume ----------
 
-    /** Whether every cover (shows, stations, genre pictures) is drawn in black and white. On by default. */
-    var bwCovers by mutableStateOf(true)
-        private set
-
-    fun changeBwCovers(on: Boolean) {
-        bwCovers = on
-        sp.edit().putBoolean("bwCovers", on).apply()
-    }
+    /** Covers (shows, stations, genre pictures, the lock screen) are drawn in black and white only in the black and white looks. */
+    val bwCovers: Boolean get() = ThemeCore.isMono(themeMode)
 
     /** Empties the History list. Resume points and played marks are left alone. */
     fun clearHistory() {

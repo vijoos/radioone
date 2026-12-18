@@ -113,8 +113,8 @@ private fun RadioToggle() {
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(4.dp)
     ) {
-        PillButton("Live radio", RadioTab.side == 0, Modifier.weight(1f)) { RadioTab.chooseSide(ctx, 0) }
-        PillButton("My channels", RadioTab.side == 1, Modifier.weight(1f)) { RadioTab.chooseSide(ctx, 1) }
+        PillButton("Live", RadioTab.side == 0, Modifier.weight(1f)) { RadioTab.chooseSide(ctx, 0) }
+        PillButton("Auto", RadioTab.side == 1, Modifier.weight(1f)) { RadioTab.chooseSide(ctx, 1) }
         PillButton("Podcasts", RadioTab.side == 2, Modifier.weight(1f)) { RadioTab.chooseSide(ctx, 2) }
     }
 }
@@ -143,8 +143,8 @@ fun PillButton(label: String, on: Boolean, modifier: Modifier = Modifier, onClic
 @Composable
 private fun LiveStationsList() {
     val all = LiveStations.all
-    var q by rememberSaveable { mutableStateOf("") }
-    var tag by rememberSaveable { mutableStateOf("") }
+    var q by rememberKeptString("live-q")
+    var tag by rememberKeptString("live-tag")
     val tags = remember(all) { LiveParse.tagCounts(all).filter { it.second >= 3 }.map { it.first } }
     val shown = remember(all, q, tag) {
         val needle = q.trim()
@@ -184,7 +184,7 @@ private fun LiveStationsList() {
         if (shown.isEmpty()) {
             Center { Text("No station matches.", textAlign = TextAlign.Center) }
         } else {
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), state = rememberKeptListState("live-list")) {
                 items(shown, key = { it.id }) { s -> LiveStationRow(s) }
             }
         }

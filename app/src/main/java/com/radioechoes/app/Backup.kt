@@ -14,7 +14,8 @@ object Backup {
         val bookmarks: List<Bookmark> = emptyList(),
         val followedFeeds: List<String> = emptyList(),
         val customFeeds: List<String> = emptyList(),
-        val recentStations: List<String> = emptyList()
+        val recentStations: List<String> = emptyList(),
+        val removedFeeds: List<String> = emptyList()
     )
 
     fun bookmarkJson(b: Bookmark): JSONObject = JSONObject().put("ep", episodeJson(b.ep)).put("p", b.posMs).put("at", b.atMs)
@@ -53,7 +54,8 @@ object Backup {
         bookmarks: List<Bookmark> = emptyList(),
         followedFeeds: List<String> = emptyList(),
         customFeeds: List<String> = emptyList(),
-        recentStations: List<String> = emptyList()
+        recentStations: List<String> = emptyList(),
+        removedFeeds: List<String> = emptyList()
     ): String {
         val root = JSONObject().put("app", "radioechoes").put("v", 1)
         val fav = JSONArray()
@@ -86,6 +88,7 @@ object Backup {
         strings("followedFeeds", followedFeeds)
         strings("customFeeds", customFeeds)
         strings("recentStations", recentStations)
+        strings("removedFeeds", removedFeeds)
         return root.toString()
     }
 
@@ -116,7 +119,7 @@ object Backup {
             },
             if (pd == null) emptyList() else (0 until pd.length()).map { pd.getInt(it) },
             if (fst == null) emptyList() else (0 until fst.length()).map { fst.getString(it) },
-            bms, strings("followedFeeds"), strings("customFeeds"), strings("recentStations")
+            bms, strings("followedFeeds"), strings("customFeeds"), strings("recentStations"), strings("removedFeeds")
         )
     }
 

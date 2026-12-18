@@ -175,11 +175,20 @@ object Channels {
 
     // ---------- loading ----------
 
+    private var catalogReady = false
+
+    /** Reads the channel catalog and gets the speech ready: enough to tune "Surprise me", without the slower extras below. */
+    suspend fun ensureCatalog(ctx: Context) {
+        if (catalogReady) return
+        catalogReady = true
+        if (tts == null) initTts(ctx.applicationContext)
+        withContext(Dispatchers.IO) { readCatalog(ctx.applicationContext) }
+    }
+
     suspend fun ensureLoaded(ctx: Context) {
         if (loaded) return
         loaded = true
-        initTts(ctx.applicationContext)
-        withContext(Dispatchers.IO) { readCatalog(ctx.applicationContext) }
+        ensureCatalog(ctx)
         startMerge(ctx.applicationContext)
         refreshRemote(ctx.applicationContext)
         siteGenres = Site.loadGenres()
@@ -537,9 +546,12 @@ object Channels {
 
     // ---------- lock-screen artwork ----------
 
-    fun art(ctx: Context, st: Station, series: String): ByteArray = artCache.getOrPut(st.key + "|" + series) {
+    fun art(ctx: Context, st: Station, series: String): ByteArray = artCache.getOrPut(st.key + "|" + series + "|" + Store.bwCovers) {
         val sz = 256
-        val color = android.graphics.Color.argb(255, (st.color.red * 255).toInt(), (st.color.green * 255).toInt(), (st.color.blue * 255).toInt())
+        // in the black and white looks the card is grey too
+        val grey = (st.color.red * 0.299f + st.color.green * 0.587f + st.color.blue * 0.114f).coerceIn(0f, 1f)
+        val (r, g, b) = if (Store.bwCovers) Triple(grey, grey, grey) else Triple(st.color.red, st.color.green, st.color.blue)
+        val color = android.graphics.Color.argb(255, (r * 255).toInt(), (g * 255).toInt(), (b * 255).toInt())
         val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         cv.drawColor(BG)
@@ -554,7 +566,7 @@ object Channels {
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
         tp.color = 0xFFF5F5F7.toInt()
         tp.textSize = 24f
-        tp.typeface = ResourcesCompat.getFont(ctx, R.font.limelight) ?: Typeface.SERIF
+        tp.typeface = Typeface.DEFAULT_BOLD
         val text = series.ifBlank { st.name }
         val lay = StaticLayout.Builder.obtain(text, 0, text.length, tp, sz - 40)
             .setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3).build()

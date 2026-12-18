@@ -12,6 +12,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -28,6 +30,7 @@ object BwArt {
     private val inFlight = HashSet<String>()
     private val client = OkHttpClient.Builder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).build()
     private const val MAX_BYTES = 4_000_000
+    private val gate = Semaphore(2)
 
     fun init(ctx: Context) {
         app = ctx.applicationContext
@@ -57,14 +60,16 @@ object BwArt {
         synchronized(inFlight) { if (!inFlight.add(url)) return }
         scope.launch {
             try {
-                val bytes = client.newCall(Request.Builder().url(url).header("User-Agent", Site.UA).build()).execute().use { r ->
-                    if (!r.isSuccessful) return@use null
-                    val body = r.body ?: return@use null
-                    if (body.contentLength() > MAX_BYTES) return@use null
-                    body.bytes().takeIf { it.size <= MAX_BYTES }
-                } ?: return@launch
-                val bm = decode(bytes) ?: return@launch
-                save(grey(bm), f)
+                gate.withPermit {
+                    val bytes = client.newCall(Request.Builder().url(url).header("User-Agent", Site.UA).build()).execute().use { r ->
+                        if (!r.isSuccessful) return@use null
+                        val body = r.body ?: return@use null
+                        if (body.contentLength() > MAX_BYTES) return@use null
+                        body.bytes().takeIf { it.size <= MAX_BYTES }
+                    } ?: return@withPermit
+                    val bm = decode(bytes) ?: return@withPermit
+                    save(grey(bm), f)
+                }
             } catch (e: Exception) {
                 // the colour picture is used instead
             } finally {

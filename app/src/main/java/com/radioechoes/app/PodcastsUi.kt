@@ -1,8 +1,11 @@
 package com.radioechoes.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +25,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,7 +51,14 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 
-/** Radio > Podcasts: search the list, follow shows, see new episodes, and add a feed of your own. */
+/** What the Podcasts side of the Radio page was showing, kept while you open a show and come back. */
+object PodcastsUiState {
+    var q by mutableStateOf("")
+    var filter by mutableIntStateOf(0) // 0 all, 1 following, 2 new episodes
+    var showHidden by mutableStateOf(false)
+}
+
+/** Radio > Podcasts: search the list, follow shows, see new episodes, add a feed of your own, and clear out dead ones. */
 @Composable
 fun PodcastsPanel() {
     LaunchedEffect(Unit) {
@@ -54,14 +66,13 @@ fun PodcastsPanel() {
         Podcasts.refreshFollowed()
     }
     val scope = rememberCoroutineScope()
-    var q by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableIntStateOf(0) } // 0 all, 1 following, 2 new episodes
-    var showHidden by rememberSaveable { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     if (adding) AddFeedDialog { adding = false }
-
+    val ui = PodcastsUiState
     val following = Store.followedFeeds.size
     val newTotal = Podcasts.totalNew()
+    val check = Podcasts.check
+    val listState = rememberKeptListState("podcasts:" + ui.filter)
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -69,8 +80,8 @@ fun PodcastsPanel() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedTextField(
-                value = q,
-                onValueChange = { q = it },
+                value = ui.q,
+                onValueChange = { ui.q = it },
                 singleLine = true,
                 label = { Text("Find a podcast") },
                 modifier = Modifier.weight(1f)
@@ -81,14 +92,15 @@ fun PodcastsPanel() {
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            PillButton("All", filter == 0) { filter = 0 }
-            PillButton("Following ($following)", filter == 1) { filter = 1 }
-            PillButton(if (newTotal > 0) "New ($newTotal)" else "New", filter == 2) { filter = 2 }
+            PillButton("All", ui.filter == 0) { ui.filter = 0 }
+            PillButton("Following ($following)", ui.filter == 1) { ui.filter = 1 }
+            PillButton(if (newTotal > 0) "New ($newTotal)" else "New", ui.filter == 2) { ui.filter = 2 }
         }
+        if (check != null) CheckBar(check)
 
-        if (filter == 2) {
+        if (ui.filter == 2) {
             val list = Podcasts.newEpisodes.toList()
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 if (following > 0) {
                     item(key = "check") {
                         TextButton(onClick = { scope.launch { Podcasts.refreshFollowed(force = true) } }, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -110,19 +122,27 @@ fun PodcastsPanel() {
                 itemsIndexed(list, key = { i, e -> "ne$i:${e.id}" }) { i, e -> EpisodeRow(e, list, i) }
             }
         } else {
+            val removedCount = Store.removedFeeds.size
             val all = Podcasts.everything()
-            val base = if (filter == 1) all.filter { Store.isFollowing(it.url) } else all
-            val visible = if (showHidden || filter == 1) base else base.filter { !Podcasts.isHidden(it.url) || Store.isFollowing(it.url) }
-            val shown = remember(visible, q) { PodcastCore.search(visible, q) }
-            val hidden = if (filter == 0 && !showHidden) Podcasts.hiddenCount() else 0
-            LazyColumn(Modifier.fillMaxSize()) {
+            val base = if (ui.filter == 1) all.filter { Store.isFollowing(it.url) } else all
+            val visible = if (ui.showHidden || ui.filter == 1) base else base.filter { !Podcasts.isHidden(it.url) || Store.isFollowing(it.url) }
+            val shown = remember(visible, ui.q) { PodcastCore.search(visible, ui.q) }
+            val hidden = if (ui.filter == 0 && !ui.showHidden) Podcasts.hiddenCount() else 0
+            LazyColumn(Modifier.fillMaxSize(), state = listState) {
+                if (ui.filter == 0 && check == null) {
+                    item(key = "tools") {
+                        TextButton(onClick = { Podcasts.startCheck(scope) }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                            Text("Check all podcasts and remove the ones that do not work")
+                        }
+                    }
+                }
                 if (!Podcasts.ready) {
                     item(key = "loading") { Center { Text("Loading the list…") } }
                 } else if (shown.isEmpty()) {
                     item(key = "none") {
                         Center {
                             Text(
-                                if (filter == 1 && q.isBlank()) "You are not following any podcast yet. Tap the star on one to follow it."
+                                if (ui.filter == 1 && ui.q.isBlank()) "You are not following any podcast yet. Tap the star on one to follow it."
                                 else "No podcast matches.",
                                 textAlign = TextAlign.Center
                             )
@@ -132,8 +152,15 @@ fun PodcastsPanel() {
                 itemsIndexed(shown, key = { i, p -> "p$i:${p.url}" }) { _, p -> PodRow(p) }
                 if (hidden > 0) {
                     item(key = "hidden") {
-                        TextButton(onClick = { showHidden = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                        TextButton(onClick = { ui.showHidden = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
                             Text("$hidden feeds are hidden because they did not work. Show them")
+                        }
+                    }
+                }
+                if (removedCount > 0 && ui.filter == 0) {
+                    item(key = "restore") {
+                        TextButton(onClick = { Store.restoreRemovedFeeds() }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                            Text("Restore the $removedCount podcasts you removed")
                         }
                     }
                 }
@@ -142,12 +169,38 @@ fun PodcastsPanel() {
     }
 }
 
+/** The progress of "Check all podcasts", and its result when it is finished. */
+@Composable
+private fun CheckBar(c: Podcasts.CheckProgress) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        if (!c.finished) {
+            Text("Checking podcasts… ${c.done} of ${c.total}. Removed so far: ${c.removed}", style = MaterialTheme.typography.bodySmall)
+            LinearProgressIndicator(
+                progress = { if (c.total == 0) 0f else c.done.toFloat() / c.total },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+            )
+            TextButton(onClick = { Podcasts.stopCheck() }) { Text("Stop") }
+        } else {
+            val text = if (c.note.isNotEmpty() && c.removed == 0) c.note
+            else "Check finished. Removed ${c.removed} podcasts that did not work." + (if (c.unsure > 0) " ${c.unsure} could not be checked and were kept." else "")
+            Text(text, style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { Podcasts.dismissCheck() }) { Text("OK") }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PodRow(p: PodcastInfo) {
     val followed = Store.isFollowing(p.url)
     val fresh = Podcasts.newCounts[p.url] ?: 0
+    var asking by remember { mutableStateOf(false) }
+    if (asking) RemovePodcastDialog(p.name, onDone = { asking = false }) { Podcasts.remove(p.url) }
     Row(
-        Modifier.fillMaxWidth().clickable { Nav.push(Screen.Podcast(p.url)) }.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+        Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = { Nav.push(Screen.Podcast(p.url)) }, onLongClick = { asking = true })
+            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -187,6 +240,17 @@ private fun PodRow(p: PodcastInfo) {
 }
 
 @Composable
+private fun RemovePodcastDialog(name: String, onDone: () -> Unit, onRemove: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text("Remove this podcast?") },
+        text = { Text("“$name” is taken out of the list. You can bring removed podcasts back with “Restore” at the bottom of the list.") },
+        confirmButton = { TextButton(onClick = { onRemove(); onDone() }) { Text("Remove") } },
+        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } }
+    )
+}
+
+@Composable
 private fun AddFeedDialog(onDone: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var bad by remember { mutableStateOf(false) }
@@ -223,11 +287,18 @@ private fun AddFeedDialog(onDone: () -> Unit) {
     )
 }
 
-/** One podcast: its cover, a Follow star, and its episodes (each plays, downloads and can be kept like any other). */
+/** One podcast: its cover, a Follow star, a Remove button, and its episodes (each plays, downloads and can be kept like any other). */
 @Composable
 fun PodcastScreen(url: String) {
     LaunchedEffect(Unit) { Podcasts.load() }
     val state by rememberLoad("pod:$url") { Podcasts.fetch(url) }
+    var asking by remember { mutableStateOf(false) }
+    if (asking) {
+        RemovePodcastDialog(Podcasts.nameOf(url), onDone = { asking = false }) {
+            Podcasts.remove(url)
+            Nav.pop()
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         Header(Podcasts.nameOf(url), onBack = { Nav.pop() }) {
             val followed = Store.isFollowing(url)
@@ -238,29 +309,33 @@ fun PodcastScreen(url: String) {
                     tint = if (followed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            IconButton(onClick = { asking = true }) { Icon(Icons.Filled.Delete, "Remove this podcast") }
         }
         when (val s = state) {
             is Load.Loading -> Spinner()
             is Load.Err -> Column {
                 ErrorBox(s.msg)
                 Text(
-                    "If this keeps happening the feed is probably gone. It is left out of the podcast list for a week.",
+                    "If this keeps happening the feed is probably gone. It is left out of the podcast list for a week, or you can remove it now.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
                 )
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    OutlinedButton(onClick = { asking = true }) { Text("Remove this podcast") }
+                }
             }
-            is Load.Ok -> FeedBody(url, s.v)
+            is Load.Ok -> FeedBody(url, s.v) { asking = true }
         }
     }
 }
 
 @Composable
-private fun FeedBody(url: String, feed: PodFeed) {
+private fun FeedBody(url: String, feed: PodFeed, onRemove: () -> Unit) {
     val eps = remember(feed) { feed.episodes.map { PodcastCore.toEpisode(feed, it) } }
     LaunchedEffect(feed) { Podcasts.opened(url, feed) }
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), state = rememberKeptListState("podshow:$url")) {
         item(key = "head") {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Top) {
                 if (feed.image.isNotBlank()) {
@@ -288,7 +363,14 @@ private fun FeedBody(url: String, feed: PodFeed) {
                 }
             }
         }
-        if (eps.isEmpty()) item(key = "none") { Center { Text("This feed has no episodes.") } }
+        if (eps.isEmpty()) {
+            item(key = "none") {
+                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("This feed has no episodes.", textAlign = TextAlign.Center)
+                    OutlinedButton(onClick = onRemove, modifier = Modifier.padding(top = 10.dp)) { Text("Remove this podcast") }
+                }
+            }
+        }
         itemsIndexed(eps, key = { i, _ -> "pe$i" }) { i, e -> EpisodeRow(e, eps, i) }
     }
 }

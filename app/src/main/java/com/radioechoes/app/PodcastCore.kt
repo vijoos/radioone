@@ -31,6 +31,9 @@ class PodEpisode(
 
 class PodFeed(val title: String, val description: String, val image: String, val episodes: List<PodEpisode>)
 
+/** What a check of one feed found: it works, it is gone or empty, or we cannot tell (no internet, busy server). */
+enum class FeedVerdict { OK, DEAD, UNSURE }
+
 object PodcastCore {
     /** A feed that did not work is left out of the list for this long. */
     const val FAIL_HIDE_MS = 7L * 24 * 3600 * 1000
@@ -227,6 +230,19 @@ object PodcastCore {
         episodes.filter { it.publishedMs > lastSeenMs }.sortedByDescending { it.publishedMs }
 
     fun newestMs(episodes: List<PodEpisode>): Long = episodes.maxOfOrNull { it.publishedMs } ?: 0L
+
+    /**
+     * Decides what to do with a feed from the answer it gave: [httpCode] (0 if there was none), what [PodcastCore.parseFeed]
+     * made of the text, and whether the connection itself failed. A feed is DEAD only when the website says it is gone
+     * (404, 410, 451), or answers fine but sends something that is not a feed or a feed without episodes. Trouble with the
+     * connection, a busy or blocking server (429, 403, 5xx) is UNSURE, so a missing internet connection never removes anything.
+     */
+    fun judge(httpCode: Int, feed: PodFeed?, networkError: Boolean): FeedVerdict = when {
+        networkError -> FeedVerdict.UNSURE
+        httpCode in 200..299 -> if (feed != null && feed.episodes.isNotEmpty()) FeedVerdict.OK else FeedVerdict.DEAD
+        httpCode == 404 || httpCode == 410 || httpCode == 451 -> FeedVerdict.DEAD
+        else -> FeedVerdict.UNSURE
+    }
 
     fun isHidden(failedAtMs: Long, nowMs: Long): Boolean = failedAtMs > 0 && nowMs - failedAtMs < FAIL_HIDE_MS
 

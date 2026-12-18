@@ -103,3 +103,47 @@ object LiveRowCore {
         return out
     }
 }
+
+/** The six classic shows are worked out once and kept (for a week), so that opening the app does not read the whole show directory. */
+object ClassicsCache {
+    const val MAX_AGE_MS = 7L * 24 * 3600 * 1000
+
+    /** The saved text: the time on the first line, then one "name, tab, genre" line per show. */
+    fun encode(picks: List<ClassicPick>, savedAtMs: Long): String =
+        savedAtMs.toString() + "\n" + picks.joinToString("\n") { it.name.replace('\t', ' ').replace('\n', ' ') + "\t" + it.genre.replace('\t', ' ').replace('\n', ' ') }
+
+    /** The saved time and shows, or null when there is nothing usable. */
+    fun decode(text: String): Pair<Long, List<ClassicPick>>? {
+        val lines = text.lines().filter { it.isNotBlank() }
+        val at = lines.firstOrNull()?.trim()?.toLongOrNull() ?: return null
+        val picks = lines.drop(1).mapNotNull { l ->
+            val parts = l.split('\t')
+            if (parts.size >= 2 && parts[0].isNotBlank()) ClassicPick(parts[0], parts[1]) else null
+        }
+        return if (picks.isEmpty()) null else at to picks
+    }
+
+    fun isStale(savedAtMs: Long, nowMs: Long): Boolean = savedAtMs <= 0 || nowMs - savedAtMs >= MAX_AGE_MS || nowMs < savedAtMs
+}
+
+/** Keeps a loaded result for a while, so going back to a screen does not load it all again. */
+class TtlCache {
+    private class Entry(val at: Long, val value: Any?)
+
+    private val map = HashMap<String, Entry>()
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T> get(key: String, nowMs: Long, ttlMs: Long): T? {
+        val e = map[key] ?: return null
+        if (nowMs - e.at >= ttlMs || nowMs < e.at) {
+            map.remove(key)
+            return null
+        }
+        return e.value as T?
+    }
+
+    fun put(key: String, nowMs: Long, value: Any?) {
+        map[key] = Entry(nowMs, value)
+        if (map.size > 60) map.entries.minByOrNull { it.value.at }?.let { map.remove(it.key) }
+    }
+}

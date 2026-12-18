@@ -68,7 +68,6 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun HomeScreen() {
     val app = LocalContext.current.applicationContext
-    LaunchedEffect(Unit) { Channels.ensureLoaded(app) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "title") { HomeTitle() }
         item(key = "quick") { HomeQuickRow(app) }
@@ -271,7 +270,7 @@ fun GenresTab() {
     val genres by rememberLoad("genres") { Site.loadGenres() }
     var more by remember { mutableStateOf(false) }
     val main = listOf("Comedy", "Drama", "Detective", "Mystery", "Thriller", "SciFi", "Western", "Adventure", "Variety", "Historical")
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), state = rememberKeptListState("browse-genres")) {
         when (val g = genres) {
             is Load.Loading -> item(key = "gl") { Spinner() }
             is Load.Err -> item(key = "ge") { ErrorBox(g.msg) }
@@ -311,7 +310,7 @@ fun GenreTile(name: String, label: String, modifier: Modifier, onClick: () -> Un
     ) {
         Image(
             painterResource(Art.coverRes(LocalContext.current, key)), contentDescription = name,
-            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1f)
+            contentScale = ContentScale.Crop, colorFilter = coverFilter(), modifier = Modifier.fillMaxWidth().aspectRatio(1f)
         )
         if (label.isNotBlank()) {
             Text(
@@ -345,7 +344,7 @@ fun SeriesTab() {
             }
             val merged = remember(all, ArchiveIndex.shows) { ArchiveParse.mergeSeries(all, ArchiveIndex.shows) { SiteMerge.norm(it) } }
             val shown = remember(merged, q) { if (q.isBlank()) merged else merged.filter { it.name.contains(q, ignoreCase = true) } }
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), state = rememberKeptListState("browse-series")) {
                 items(shown, key = { it.name }) { s ->
                     Row(
                         Modifier
@@ -385,25 +384,6 @@ fun MoreTab() {
 }
 
 // ------------------------------------------------------------------ Settings
-
-/** Settings: one switch for black and white covers. */
-@Composable
-fun CoverColourRow() {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("Black and white covers")
-            Text(
-                "Draws every show, station and genre picture in black and white.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        androidx.compose.material3.Switch(checked = Store.bwCovers, onCheckedChange = { Store.changeBwCovers(it) })
-    }
-}
 
 @Composable
 fun ThemeSection() {

@@ -218,7 +218,6 @@ fun GenreArt(genre: String, modifier: Modifier = Modifier) {
 fun EpisodeArt(ep: Episode, modifier: Modifier = Modifier) {
     val genre = Art.genreOf(ep)
     val pic = Art.artOf(ep)
-    LaunchedEffect(pic) { if (pic.isNotBlank()) BwArt.prefetch(pic) }
     if (pic.isBlank()) {
         // No cover from the Internet Archive: a public-domain picture from Wikimedia Commons if one was found.
         val found = rememberCommons(ep.series, !ep.isLive && Art.covers.isNotEmpty())
@@ -272,7 +271,6 @@ fun CommonsCredit(ep: Episode, modifier: Modifier = Modifier) {
 @Composable
 fun SeriesArt(series: String, genre: String, modifier: Modifier = Modifier) {
     val pic = Art.coverFor(series)
-    LaunchedEffect(pic) { if (pic.isNotBlank()) BwArt.prefetch(pic) }
     if (pic.isBlank()) {
         val found = rememberCommons(series, Art.covers.isNotEmpty())
         if (found != null) CommonsImage(found, genre, modifier) else GenreArt(genre, modifier)

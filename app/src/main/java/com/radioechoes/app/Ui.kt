@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -94,6 +96,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.ColorScheme
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.graphics.luminance
@@ -311,19 +315,7 @@ fun RadioTheme(content: @Composable () -> Unit) {
     }
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * Store.textScale)) {
-        MaterialTheme(colorScheme = scheme) {
-            if (ThemeCore.isMono(Store.themeMode)) Box(Modifier.fillMaxSize().greyscale()) { content() } else content()
-        }
-    }
-}
-
-/** Draws everything inside without colour, so a black and white look is black and white all through. */
-private fun Modifier.greyscale(): Modifier = drawWithContent {
-    val paint = Paint().apply { colorFilter = GreyFilter }
-    drawIntoCanvas { canvas ->
-        canvas.saveLayer(Rect(0f, 0f, size.width, size.height), paint)
-        drawContent()
-        canvas.restore()
+        MaterialTheme(colorScheme = scheme, content = content)
     }
 }
 
@@ -335,6 +327,12 @@ private val genrePalette = listOf(
 )
 
 fun genreStyle(name: String): Pair<String, Color> {
+    val styled = genreStyleColoured(name)
+    // coloured emoji cannot be drawn in black and white, so the black and white looks go without them
+    return if (ThemeCore.isMono(Store.themeMode)) "" to styled.second else styled
+}
+
+private fun genreStyleColoured(name: String): Pair<String, Color> {
     val n = name.lowercase()
     return when {
         "western" in n -> "🤠" to Color(0xFF9A5B2E)
@@ -440,6 +438,62 @@ fun <T> rememberLoad(key: Any?, block: suspend () -> T): State<Load<T>> {
         }
     }
 }
+
+/** Where each long list was scrolled to, kept while you open something from it and come back. */
+object ScrollMemory {
+    val positions = HashMap<String, Pair<Int, Int>>()
+    val texts = HashMap<String, String>()
+}
+
+/** A list state that starts where the list was left (the same [key]) and saves its place when the screen goes away. */
+@Composable
+fun rememberKeptListState(key: String): LazyListState {
+    val start = ScrollMemory.positions[key]
+    val state = rememberLazyListState(start?.first ?: 0, start?.second ?: 0)
+    DisposableEffect(key) {
+        onDispose { ScrollMemory.positions[key] = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }
+    }
+    return state
+}
+
+/** A piece of text (a search box, say) that comes back as it was when you return to the screen. */
+@Composable
+fun rememberKeptString(key: String): MutableState<String> {
+    val state = remember(key) { mutableStateOf(ScrollMemory.texts[key].orEmpty()) }
+    DisposableEffect(key) { onDispose { ScrollMemory.texts[key] = state.value } }
+    return state
+}
+
+/** Results kept in memory for a short time, so going back to Home does not read the websites again. */
+val MemoryCache = TtlCache()
+
+/** Like [rememberLoad], but a result less than [ttlMs] old is shown at once and not loaded again ("Try again" always loads). */
+@Composable
+fun <T> rememberCachedLoad(key: String, ttlMs: Long = 10 * 60_000L, block: suspend () -> T): State<Load<T>> {
+    val ck = key + "#" + Nav.reloadTick
+    val hit: T? = remember(ck) { MemoryCache.get<T>(ck, System.currentTimeMillis(), ttlMs) }
+    return produceState<Load<T>>(if (hit != null) Load.Ok(hit) else Load.Loading, ck) {
+        if (hit != null) return@produceState
+        value = Load.Loading
+        value = try {
+            val v = block()
+            MemoryCache.put(ck, System.currentTimeMillis(), v)
+            Load.Ok(v)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Load.Err(e.message ?: e.javaClass.simpleName)
+        }
+    }
+}
+
+/** In the black and white looks a colour becomes the look's own accent; in the coloured looks it is left as it is. */
+@Composable
+fun tone(c: Color): Color = if (ThemeCore.isMono(Store.themeMode)) MaterialTheme.colorScheme.primary else c
+
+/** The colour for text or an icon drawn on top of [tone]. */
+@Composable
+fun onTone(c: Color): Color = if (ThemeCore.isMono(Store.themeMode)) MaterialTheme.colorScheme.onPrimary else c
 
 @Composable
 fun Center(content: @Composable () -> Unit) {
@@ -847,12 +901,12 @@ fun PageScreen(
             extra()
             BrowserButton(url)
         }
-        LoadView(st) { page -> PageBody(page, showFilter = true) }
+        LoadView(st) { page -> PageBody(page, showFilter = true, scrollKey = "page:$url") }
     }
 }
 
 @Composable
-fun PageBody(page: Page, showFilter: Boolean) {
+fun PageBody(page: Page, showFilter: Boolean, scrollKey: String = "") {
     var q by rememberSaveable { mutableStateOf("") }
     val eps = remember(page, q) {
         if (q.isBlank()) page.episodes
@@ -870,7 +924,10 @@ fun PageBody(page: Page, showFilter: Boolean) {
         }
         return
     }
-    LazyColumn(Modifier.fillMaxSize()) {
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        state = if (scrollKey.isNotEmpty()) rememberKeptListState(scrollKey) else rememberLazyListState()
+    ) {
         if (showFilter && (page.episodes.size + page.series.size) > 8) {
             item(key = "filter") {
                 OutlinedTextField(
@@ -942,8 +999,8 @@ fun CollectionsScreen() {
 fun GenreScreen(key: String) {
     val st by rememberLoad("genre:$key") { Site.loadGenreSeries(key) }
     Column(Modifier.fillMaxSize()) {
-        Header(genreStyle(key).first + " " + key, onBack = { Nav.pop() }) { BrowserButton(Site.GENRES) }
-        LoadView(st) { page -> PageBody(page, showFilter = true) }
+        Header((genreStyle(key).first + " " + key).trim(), onBack = { Nav.pop() }) { BrowserButton(Site.GENRES) }
+        LoadView(st) { page -> PageBody(page, showFilter = true, scrollKey = "genre:$key") }
     }
 }
 
@@ -1269,7 +1326,6 @@ fun SettingsScreen() {
         Header("Settings", onBack = { Nav.pop() })
         SectionTitle("Appearance")
         ThemeSection()
-        CoverColourRow()
         SectionTitle("Genre pictures")
         ChoiceRow(Art.STYLE_NAMES, Store.genreStyle) { i -> Store.chooseGenreStyle(i) }
         GenreStylePreview()

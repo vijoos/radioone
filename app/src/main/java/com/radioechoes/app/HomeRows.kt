@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.FilledTonalButton
@@ -27,9 +29,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,11 +42,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 
 private val TILE = 124.dp
@@ -64,6 +73,7 @@ fun HomeTitle() {
 /** Above the rows: Surprise me, and (when something is half-heard) a button that carries on with it. */
 @Composable
 fun HomeQuickRow(app: Context) {
+    val scope = rememberCoroutineScope()
     val cont = remember(Store.resumeTick, Store.history.size, Store.history.firstOrNull()?.id) {
         Store.history.filter { Store.position(it.id) > 30_000 }.take(12)
     }
@@ -72,10 +82,16 @@ fun HomeQuickRow(app: Context) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FilledTonalButton(onClick = { Channels.tuneMix(app) }) { Text("🎲 Surprise me") }
+        FilledTonalButton(onClick = { scope.launch { Channels.ensureCatalog(app); Channels.tuneMix(app) } }) {
+            Icon(Icons.Filled.Shuffle, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Surprise me")
+        }
         if (cont.isNotEmpty()) {
             FilledTonalButton(onClick = { Playback.play(cont, 0) }, modifier = Modifier.weight(1f)) {
-                Text("▶ " + cont[0].title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(cont[0].title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -92,7 +108,7 @@ fun HomeQuickRow(app: Context) {
 /** Row 1, "This Day That Year": the shows first broadcast on today's date in past years, as plain text cards. */
 @Composable
 fun HomeTodayRow() {
-    val today by rememberLoad("home-today") { Site.loadPage(Site.onThisDayUrl(), null, false) }
+    val today by rememberCachedLoad("home-today") { Site.loadPage(Site.onThisDayUrl(), null, false) }
     SectionTitle("This Day That Year")
     when (val t = today) {
         is Load.Loading -> RowNote("Looking for today's shows…")
@@ -152,7 +168,7 @@ private val OTR_WORDS = listOf("today", "yesterday", "2 days ago")
 @Composable
 fun HomeOtrcatRow() {
     var day by rememberSaveable { mutableIntStateOf(0) }
-    val res by rememberLoad("otrcat:$day") { OtrcatSite.day(OtrcatSite.TABS[day]) }
+    val res by rememberCachedLoad("otrcat:$day") { OtrcatSite.day(OtrcatSite.TABS[day]) }
     SectionTitle("OTR Cat " + OTR_WORDS[day])
     val eps = when (val r = res) {
         is Load.Ok -> remember(r) { r.v.episodes.map { it.asEpisode() }.take(ROW_MAX) }
@@ -182,30 +198,49 @@ fun HomeOtrcatRow() {
     }
 }
 
-/** Row 4, "Listen to Classic Shows": one show from each of six genres; a tap opens the show. */
+/** Row 4, "Listen to Classic Shows": one show from each of six genres; a tap opens the show. Worked out once a week and kept. */
 @Composable
 fun HomeClassicsRow() {
-    val dir by rememberLoad("home-classics") { SeriesDirectory.load() }
-    SectionTitle("Listen to Classic Shows")
-    when (val d = dir) {
-        is Load.Loading -> RowNote("Looking for the shows…")
-        is Load.Err -> RowNote("The website could not be reached just now.")
-        is Load.Ok -> {
-            val picks = remember(d.v) {
-                ClassicsCore.pickByGenre(d.v.map { ClassicInfo(it.name, it.genres.map { g -> Art.key(g) }.distinct(), it.count) })
+    val ctx = LocalContext.current.applicationContext
+    val prefs = remember { ctx.getSharedPreferences("home", Context.MODE_PRIVATE) }
+    var saved by remember { mutableStateOf(ClassicsCache.decode(prefs.getString("classics", "").orEmpty())) }
+    val have = saved
+    val stale = have == null || ClassicsCache.isStale(have.first, System.currentTimeMillis())
+    LaunchedEffect(stale) {
+        if (!stale) return@LaunchedEffect
+        delay(3000) // let the page appear first; this reads the whole show directory
+        val dir = try {
+            SeriesDirectory.load()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        if (dir != null) {
+            val picks = ClassicsCore.pickByGenre(dir.map { ClassicInfo(it.name, it.genres.map { g -> Art.key(g) }.distinct(), it.count) })
+            if (picks.isNotEmpty()) {
+                val now = System.currentTimeMillis()
+                prefs.edit().putString("classics", ClassicsCache.encode(picks, now)).apply()
+                saved = now to picks
             }
-            CoverRow {
-                items(picks.size) { i ->
-                    val p = picks[i]
-                    CoverTile(p.name, { Nav.push(Screen.SeriesEps(p.name)) }, ClassicsCore.label(p.genre)) { m ->
-                        SeriesArt(p.name, p.genre, m)
-                    }
+        }
+    }
+    SectionTitle("Listen to Classic Shows")
+    val picks = saved?.second
+    if (picks == null) {
+        RowNote("Looking for the shows…")
+    } else {
+        CoverRow {
+            items(picks.size) { i ->
+                val p = picks[i]
+                CoverTile(p.name, { Nav.push(Screen.SeriesEps(p.name)) }, ClassicsCore.label(p.genre)) { m ->
+                    SeriesArt(p.name, p.genre, m)
                 }
-                item(key = "more") {
-                    MoreTile {
-                        Nav.browseTab = 1
-                        Nav.tab(Screen.Browse)
-                    }
+            }
+            item(key = "more") {
+                MoreTile {
+                    Nav.browseTab = 1
+                    Nav.tab(Screen.Browse)
                 }
             }
         }

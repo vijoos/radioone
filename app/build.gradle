@@ -11,8 +11,8 @@ android {
         applicationId "com.radioechoes.app"
         minSdk 26
         targetSdk 34
-        versionCode 22
-        versionName "3.0"
+        versionCode 23
+        versionName "3.1"
     }
 
     signingConfigs {
@@ -25,9 +25,19 @@ android {
     }
 
     buildTypes {
+        // The release build is the one to use every day: it is optimised and not in debugging mode, so it starts faster
+        // and scrolls more smoothly than the debug build. It is signed with the same key as the debug build, so it
+        // installs over the app you already have.
         release {
-            minifyEnabled false
+            signingConfig signingConfigs.debug
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+    }
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

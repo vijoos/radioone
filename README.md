@@ -132,3 +132,15 @@ ten seconds and hops to the next until you tap Stop or a station.
 - The 27 stations marked standby are gone from the station list.
 - The backup file also keeps bookmarks, followed and added podcasts, and the six recent stations.
 
+## Version 3.1
+- Faster: the channel loader (speech, catalog merge, download and the 21-page show directory crawl) no longer runs every
+  time the app opens; it runs when you tap Surprise me or open Auto. The six classic shows are worked out once a week and kept.
+  Home results are kept for ten minutes. A new release APK is built next to the debug one: use app-release.apk.
+- Podcasts: long-press a podcast (or use the bin in its page) to remove it for good; "Check all podcasts and remove the ones
+  that do not work" clears out dead feeds in one go (feeds that could not be reached are kept); "Restore" brings removed ones back.
+- Lists remember where you were scrolled to (podcasts, live stations, genres, series, show pages), and the Podcasts search
+  and filter stay as they were.
+- Black and white (covers, colours, symbols) now belongs to the two black and white looks only. The coloured looks have
+  full-colour covers. The "Black and white covers" switch is gone.
+- Radio page: Live, Auto (was My channels) and Podcasts. Auto uses the same font as the rest of the app.
+

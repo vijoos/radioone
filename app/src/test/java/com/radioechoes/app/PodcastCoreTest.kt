@@ -170,5 +170,24 @@ class PodcastCoreTest {
         assertEquals("example.com", PodcastCore.hostOf("https://www.example.com/a/b.xml"))
     }
 
+    @Test
+    fun checkingAFeed_removesOnlyWhatIsReallyGone() {
+        val good = PodcastCore.parseFeed(rss)
+        val empty = PodcastCore.parseFeed(rss.replace(Regex("<item>.*?</item>", RegexOption.DOT_MATCHES_ALL), ""))
+        assertNotNull(empty)
+        assertTrue(empty!!.episodes.isEmpty())
+        // a feed that answers with episodes is fine
+        assertEquals(FeedVerdict.OK, PodcastCore.judge(200, good, false))
+        // an answer that is not a feed, or a feed without episodes, is a dead podcast
+        assertEquals(FeedVerdict.DEAD, PodcastCore.judge(200, null, false))
+        assertEquals(FeedVerdict.DEAD, PodcastCore.judge(200, empty, false))
+        // the website says it is gone
+        for (code in listOf(404, 410, 451)) assertEquals(FeedVerdict.DEAD, PodcastCore.judge(code, null, false))
+        // busy, blocking or broken servers and bad connections are never a reason to remove anything
+        for (code in listOf(0, 301, 400, 401, 403, 429, 500, 502, 503)) assertEquals(FeedVerdict.UNSURE, PodcastCore.judge(code, null, false))
+        assertEquals(FeedVerdict.UNSURE, PodcastCore.judge(200, good, true))
+        assertEquals(FeedVerdict.UNSURE, PodcastCore.judge(0, null, true))
+    }
+
     private fun PodCoreSearch(l: List<PodcastInfo>, q: String) = PodcastCore.search(l, q)
 }

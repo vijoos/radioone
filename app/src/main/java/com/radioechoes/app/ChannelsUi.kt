@@ -63,7 +63,6 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
-private val Limelight = FontFamily(Font(R.font.limelight))
 private val Ink = Color(0xFF1A0A09)
 
 @Composable
@@ -74,7 +73,8 @@ fun ChannelsScreen() {
     val stations = Channels.stations
     val cur = Channels.current
     val sel = cur ?: stations.firstOrNull()
-    val accent = sel?.color ?: MaterialTheme.colorScheme.primary
+    val accent = tone(sel?.color ?: MaterialTheme.colorScheme.primary)
+    val ink = onTone(Ink)
     val here = Playback.channelMode && Playback.hasMedia
     var sleepI by remember { mutableIntStateOf(0) }
     var drag by remember { mutableFloatStateOf(0f) }
@@ -158,7 +158,7 @@ fun ChannelsScreen() {
                         Spacer(Modifier.height(4.dp))
                         val title = if (here && ep != null) ep.series.ifBlank { sel?.name.orEmpty() } else (sel?.name ?: "Channels")
                         Text(
-                            title, fontFamily = Limelight, fontSize = 24.sp, lineHeight = 27.sp, color = onSurface,
+                            title, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 26.sp, color = onSurface,
                             maxLines = 2, overflow = TextOverflow.Ellipsis,
                             style = TextStyle(shadow = Shadow(color = accent.copy(alpha = 0.5f), blurRadius = 20f))
                         )
@@ -213,7 +213,7 @@ fun ChannelsScreen() {
                     ) {
                         Icon(
                             if (here && Playback.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = "Play or pause", tint = Ink, modifier = Modifier.size(32.dp)
+                            contentDescription = "Play or pause", tint = ink, modifier = Modifier.size(32.dp)
                         )
                     }
                     ChSkip("+15") { Playback.skip(15000) }
@@ -243,7 +243,7 @@ fun ChannelsScreen() {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("UP NEXT", color = muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                     Spacer(Modifier.weight(1f))
-                    Text(nx.series.ifBlank { nx.title }, fontFamily = Limelight, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(nx.series.ifBlank { nx.title }, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(" · in " + (if (mins >= 60) "${mins / 60} h ${mins % 60} min" else "$mins min"), fontSize = 13.sp, color = muted)
                 }
             }
@@ -255,19 +255,21 @@ fun ChannelsScreen() {
 private fun ChTile(st: Station, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val ctx = LocalContext.current
     val shape = RoundedCornerShape(16.dp)
+    val sc = tone(st.color)
+    val ink = onTone(Ink)
     Box(
         modifier
             .height(44.dp)
-            .then(if (on) Modifier.shadow(10.dp, shape, ambientColor = st.color, spotColor = st.color) else Modifier)
+            .then(if (on) Modifier.shadow(10.dp, shape, ambientColor = sc, spotColor = sc) else Modifier)
             .clip(shape)
-            .background(if (on) st.color else MaterialTheme.colorScheme.surface)
+            .background(if (on) sc else MaterialTheme.colorScheme.surface)
             .then(if (on) Modifier else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             painterResource(iconRes(ctx, st.icon)), contentDescription = st.name,
-            tint = if (on) Ink else st.color, modifier = Modifier.size(24.dp)
+            tint = if (on) ink else sc, modifier = Modifier.size(24.dp)
         )
     }
 }
@@ -322,7 +324,7 @@ fun GuideScreen() {
                     val s = remember(st) { Sched.build(st.key, Channels.archiveEps(st)) }
                     val (i, off) = s.locate(now)
                     Text(
-                        st.name.uppercase(), color = st.color, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                        st.name.uppercase(), color = tone(st.color), fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
                         modifier = Modifier
                             .padding(top = 16.dp, bottom = 6.dp)
                             .clickable { Nav.pop(); Channels.tuneArchive(ctx, st) }
@@ -337,7 +339,7 @@ fun GuideScreen() {
                                 color = if (k == 0) st.color else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Column(Modifier.weight(1f)) {
-                                Text(e.series, fontFamily = Limelight, fontSize = 15.sp)
+                                Text(e.series, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                                 Text(
                                     e.title, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -391,10 +393,10 @@ private fun StationRow(st: Station, desc: String, onClick: () -> Unit) {
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(painterResource(iconRes(ctx, st.icon)), contentDescription = null, tint = st.color, modifier = Modifier.size(28.dp))
+        Icon(painterResource(iconRes(ctx, st.icon)), contentDescription = null, tint = tone(st.color), modifier = Modifier.size(28.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(st.name, fontFamily = Limelight, fontSize = 15.sp)
+            Text(st.name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Text(desc, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

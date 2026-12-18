@@ -79,11 +79,13 @@ fun RecordPill(station: Episode) {
             delay(1000)
         }
     }
+    val red = tone(RecordRed)
+    val onRed = onTone(Color.White)
     FilledTonalButton(
         onClick = { if (active) Recorder.requestStop() else Recorder.start(ctx, station) },
         shape = RoundedCornerShape(50),
         colors = if (active) {
-            ButtonDefaults.filledTonalButtonColors(containerColor = RecordRed, contentColor = Color.White)
+            ButtonDefaults.filledTonalButtonColors(containerColor = red, contentColor = onRed)
         } else {
             ButtonDefaults.filledTonalButtonColors()
         }
@@ -91,7 +93,7 @@ fun RecordPill(station: Episode) {
         Icon(
             if (active) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
             null,
-            tint = if (active) Color.White else RecordRed
+            tint = if (active) onRed else red
         )
         Spacer(Modifier.width(6.dp))
         Text(if (active) "Stop  " + RecordingCore.clock(seconds) else "Record")
@@ -146,7 +148,7 @@ fun RecordingsTab() {
             item(key = "now") {
                 Text(
                     "Recording ${Recorder.title} now…",
-                    color = RecordRed,
+                    color = tone(RecordRed),
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                 )
