@@ -34,31 +34,29 @@ class BackupTest {
     }
 
     @Test
-    fun bookmarksFollowedPodcastsAndRecentStations_surviveABackup() {
-        val bm = listOf(Bookmark(a, 754_000, 5L))
+    fun followedPodcastsAndRecentStations_surviveABackup_andOldBackupsWithBookmarksStillLoad() {
         val text = Backup.export(
             listOf(a), emptyList(), emptyList(), emptyList(), emptyList(),
-            bm, listOf("https://f.example/1.xml"), listOf("https://f.example/mine.xml"), listOf("http://s/1", "http://s/2")
+            listOf("https://f.example/1.xml"), listOf("https://f.example/mine.xml"), listOf("http://s/1", "http://s/2")
         )
         val d = Backup.parse(text)
-        assertEquals(1, d.bookmarks.size)
-        assertEquals(a.id, d.bookmarks[0].ep.id)
-        assertEquals(754_000L, d.bookmarks[0].posMs)
-        assertEquals(5L, d.bookmarks[0].atMs)
         assertEquals(listOf("https://f.example/1.xml"), d.followedFeeds)
         assertEquals(listOf("https://f.example/mine.xml"), d.customFeeds)
         assertEquals(listOf("http://s/1", "http://s/2"), d.recentStations)
         // a backup made before 3.0 has none of these and still loads
-        val old = org.json.JSONObject(text).apply { remove("bookmarks"); remove("followedFeeds"); remove("customFeeds"); remove("recentStations") }.toString()
+        val old = org.json.JSONObject(text).apply { remove("followedFeeds"); remove("customFeeds"); remove("recentStations") }.toString()
         val d2 = Backup.parse(old)
-        assertTrue(d2.bookmarks.isEmpty() && d2.followedFeeds.isEmpty() && d2.customFeeds.isEmpty() && d2.recentStations.isEmpty())
+        assertTrue(d2.followedFeeds.isEmpty() && d2.customFeeds.isEmpty() && d2.recentStations.isEmpty())
+        // a backup made before this version has a bookmarks list; it is simply ignored
+        val withBookmarks = org.json.JSONObject(text).put("bookmarks", org.json.JSONArray("[{\"ep\":{},\"p\":1,\"at\":2}]")).toString()
+        assertEquals(listOf("https://f.example/1.xml"), Backup.parse(withBookmarks).followedFeeds)
     }
 
     @Test
     fun removedPodcasts_surviveABackup() {
         val text = Backup.export(
             listOf(a), emptyList(), emptyList(), emptyList(), emptyList(),
-            emptyList(), emptyList(), emptyList(), emptyList(), listOf("https://dead.example/1.xml", "https://dead.example/2.xml")
+            emptyList(), emptyList(), emptyList(), listOf("https://dead.example/1.xml", "https://dead.example/2.xml")
         )
         assertEquals(listOf("https://dead.example/1.xml", "https://dead.example/2.xml"), Backup.parse(text).removedFeeds)
         val old = org.json.JSONObject(text).apply { remove("removedFeeds") }.toString()

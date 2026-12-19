@@ -157,3 +157,13 @@ ten seconds and hops to the next until you tap Stop or a station.
   the days (none = once). It starts by itself and stops after the length. It uses an alarm-clock alarm, so the phone may show
   a small alarm icon in the status bar.
 - Settings > Storage also shows how much space recordings use.
+
+## Version 3.3
+- Bookmarks are gone: the player button, the Library > Bookmarks tab and the saved list. A backup made earlier that holds
+  bookmarks still loads; the bookmarks in it are ignored.
+- Dates are written day/month/year everywhere (22/06/1937, 06/1937 or 1937).
+- Home is simpler: the title, Surprise me (and Continue), the Show of the day with its cover, and "This Day That Year" with
+  covers and the full date. The Live OTR Radio, Classic Shows and OTR Cat rows are removed (the radio, Browse and Search
+  screens still have them).
+- Podcasts: the "Check all podcasts", progress bar and failed-feed buttons are removed. Feeds that did not work stay hidden
+  with a "Show them" button, and the quiet weekly retry still runs.

@@ -64,15 +64,6 @@ fun siteDate(a: String): String = when {
     else -> a
 }
 
-fun fmtAired(d: String): String {
-    val p = d.split(".", "-")
-    val y = p.getOrNull(0)?.takeIf { it.length == 4 && it.all(Char::isDigit) } ?: return ""
-    val m = p.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..12 } ?: return y
-    val mn = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")[m - 1]
-    val day = p.getOrNull(2)?.toIntOrNull()
-    return if (day != null) "$day $mn $y" else "$mn $y"
-}
-
 fun iconRes(ctx: Context, name: String): Int {
     val id = ctx.resources.getIdentifier("ic_$name", "drawable", ctx.packageName)
     return if (id != 0) id else R.drawable.ic_radio

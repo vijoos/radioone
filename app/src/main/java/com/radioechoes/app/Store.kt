@@ -28,7 +28,6 @@ object Store {
     val favSeries = mutableStateListOf<String>()
 
     /** Saved moments in episodes (newest first). */
-    val bookmarks = mutableStateListOf<Bookmark>()
 
     /** Addresses of the podcast feeds you removed from the list (they stay out until you restore them). */
     val removedFeeds = mutableStateListOf<String>()
@@ -84,10 +83,6 @@ object Store {
         try {
             val arr = JSONArray(sp.getString("favSeries", "[]"))
             for (i in 0 until arr.length()) favSeries.add(arr.getString(i))
-        } catch (e: Exception) { }
-        try {
-            val arr = JSONArray(sp.getString("bookmarks", "[]"))
-            for (i in 0 until arr.length()) bookmarks.add(Backup.bookmarkFrom(arr.getJSONObject(i)))
         } catch (e: Exception) { }
         try {
             val arr = JSONArray(sp.getString("removedFeeds", "[]"))
@@ -167,7 +162,7 @@ object Store {
 
     fun exportAll(): String = Backup.export(
         favorites.toList(), favSeries.toList(), playlists.toList(), played.keys.toList(), favStations.toList(),
-        bookmarks.toList(), followedFeeds.toList(), customFeeds.toList(), recentStations.toList(), removedFeeds.toList()
+        followedFeeds.toList(), customFeeds.toList(), recentStations.toList(), removedFeeds.toList()
     )
 
     /** Adds everything from a backup file to this phone's library. Returns a message to show. */
@@ -194,9 +189,6 @@ object Store {
             saveFavStations()
             LiveStations.reorder()
         }
-        val bmBefore = bookmarks.size
-        BookmarkCore.missing(bookmarks.toList(), d.bookmarks).forEach { bookmarks.add(it) }
-        if (bookmarks.size != bmBefore) saveBookmarks()
         val followBefore = followedFeeds.size
         d.followedFeeds.forEach {
             if (!followedFeeds.contains(it)) {
@@ -212,7 +204,7 @@ object Store {
         d.removedFeeds.forEach { if (!removedFeeds.contains(it)) removedFeeds.add(it) }
         saveStrings("removedFeeds", removedFeeds)
         return "Loaded ${favorites.size - favBefore} new favourites, ${favStations.size - stationsBefore} favourite stations, " +
-            "${bookmarks.size - bmBefore} bookmarks, ${followedFeeds.size - followBefore} followed podcasts, " +
+            "${followedFeeds.size - followBefore} followed podcasts, " +
             "${d.playlists.size} playlists and ${d.played.size} played marks"
     }
 
@@ -237,25 +229,7 @@ object Store {
         sp.edit().putString("recentStations", a.toString()).apply()
     }
 
-    // ---------- bookmarks and podcasts ----------
-
-    fun addBookmark(ep: Episode, posMs: Long) {
-        val n = BookmarkCore.add(bookmarks.toList(), ep, posMs, System.currentTimeMillis())
-        bookmarks.clear()
-        bookmarks.addAll(n)
-        saveBookmarks()
-    }
-
-    fun removeBookmark(b: Bookmark) {
-        bookmarks.remove(b)
-        saveBookmarks()
-    }
-
-    private fun saveBookmarks() {
-        val a = JSONArray()
-        bookmarks.forEach { a.put(Backup.bookmarkJson(it)) }
-        sp.edit().putString("bookmarks", a.toString()).apply()
-    }
+    // ---------- podcasts ----------
 
     private fun saveStrings(key: String, list: List<String>) {
         val a = JSONArray()

@@ -71,7 +71,6 @@ fun PodcastsPanel() {
     val ui = PodcastsUiState
     val following = Store.followedFeeds.size
     val newTotal = Podcasts.totalNew()
-    val check = Podcasts.check
     val listState = rememberKeptListState("podcasts:" + ui.filter)
 
     Column(Modifier.fillMaxSize()) {
@@ -96,8 +95,6 @@ fun PodcastsPanel() {
             PillButton("Following ($following)", ui.filter == 1) { ui.filter = 1 }
             PillButton(if (newTotal > 0) "New ($newTotal)" else "New", ui.filter == 2) { ui.filter = 2 }
         }
-        if (check != null) CheckBar(check)
-
         if (ui.filter == 2) {
             val list = Podcasts.newEpisodes.toList()
             LazyColumn(Modifier.fillMaxSize(), state = listState) {
@@ -130,13 +127,6 @@ fun PodcastsPanel() {
             val hiddenNow = if (ui.filter == 0) Podcasts.hiddenCount() else 0
             val hidden = if (ui.filter == 0 && !ui.showHidden) hiddenNow else 0
             LazyColumn(Modifier.fillMaxSize(), state = listState) {
-                if (ui.filter == 0 && check == null) {
-                    item(key = "tools") {
-                        TextButton(onClick = { Podcasts.startCheck(scope) }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                            Text("Check all podcasts and remove the ones that do not work")
-                        }
-                    }
-                }
                 if (!Podcasts.ready) {
                     item(key = "loading") { Center { Text("Loading the list…") } }
                 } else if (shown.isEmpty()) {
@@ -158,18 +148,6 @@ fun PodcastsPanel() {
                         }
                     }
                 }
-                if (hiddenNow > 0 && check == null) {
-                    item(key = "retry") {
-                        Column {
-                            TextButton(onClick = { Podcasts.startRetry(scope) }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                Text("Try the $hiddenNow failed feeds again now")
-                            }
-                            TextButton(onClick = { Podcasts.removeFailed() }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                Text("Remove the failed feeds from the list")
-                            }
-                        }
-                    }
-                }
                 if (removedCount > 0 && ui.filter == 0) {
                     item(key = "restore") {
                         TextButton(onClick = { Store.restoreRemovedFeeds() }, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -178,31 +156,6 @@ fun PodcastsPanel() {
                     }
                 }
             }
-        }
-    }
-}
-
-/** The progress of "Check all podcasts", and its result when it is finished. */
-@Composable
-private fun CheckBar(c: Podcasts.CheckProgress) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        if (!c.finished) {
-            Text(
-                if (c.retry) "Trying again… ${c.done} of ${c.total}. Working again so far: ${c.fixed}"
-                else "Checking podcasts… ${c.done} of ${c.total}. Removed so far: ${c.removed}",
-                style = MaterialTheme.typography.bodySmall
-            )
-            LinearProgressIndicator(
-                progress = { if (c.total == 0) 0f else c.done.toFloat() / c.total },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
-            )
-            TextButton(onClick = { Podcasts.stopCheck() }) { Text("Stop") }
-        } else {
-            val text = if (c.retry && c.note.isEmpty()) "Tried again: ${c.fixed} of ${c.total} work again. The rest stay hidden for another week."
-            else if (c.note.isNotEmpty() && c.removed == 0) c.note
-            else "Check finished. Removed ${c.removed} podcasts that did not work." + (if (c.unsure > 0) " ${c.unsure} could not be checked and were kept." else "")
-            Text(text, style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { Podcasts.dismissCheck() }) { Text("OK") }
         }
     }
 }
@@ -412,37 +365,5 @@ fun PodcastSearchResults(query: String) {
     LazyColumn(Modifier.fillMaxSize()) {
         if (list.isEmpty()) item(key = "none") { Center { Text("No podcast matches.") } }
         itemsIndexed(list, key = { i, p -> "sp$i:${p.url}" }) { _, p -> PodRow(p) }
-    }
-}
-
-/** Library > Bookmarks: saved moments; a tap plays the episode from that moment. */
-@Composable
-fun BookmarksTab() {
-    val list = Store.bookmarks.toList()
-    LazyColumn(Modifier.fillMaxSize()) {
-        if (list.isEmpty()) {
-            item(key = "none") {
-                Center { Text("Tap the bookmark button in the player to save a moment here.", textAlign = TextAlign.Center) }
-            }
-        }
-        itemsIndexed(list, key = { i, b -> "bm$i:${b.ep.id}:${b.posMs}" }) { _, b ->
-            Row(
-                Modifier.fillMaxWidth().clickable { Playback.play(listOf(b.ep), 0, b.posMs) }.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(b.ep.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        b.ep.series + " · saved at " + BookmarkCore.label(b.posMs),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                IconButton(onClick = { Store.removeBookmark(b) }) { Icon(Icons.Filled.Delete, "Delete this bookmark") }
-            }
-            HorizontalDivider()
-        }
     }
 }

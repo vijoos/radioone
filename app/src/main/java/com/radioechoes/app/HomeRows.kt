@@ -105,7 +105,7 @@ fun HomeQuickRow(app: Context) {
     }
 }
 
-/** Row 1, "This Day That Year": the shows first broadcast on today's date in past years, as plain text cards. */
+/** "This Day That Year": the shows first broadcast on today's date in past years, as covers with the date as day/month/year. */
 @Composable
 fun HomeTodayRow() {
     val today by rememberCachedLoad("home-today") { Site.loadPage(Site.onThisDayUrl(), null, false) }
@@ -118,11 +118,15 @@ fun HomeTodayRow() {
             if (eps.isEmpty()) {
                 RowNote("Nothing is listed for today's date.")
             } else {
+                val today = remember { LocalDate.now() }
                 CoverRow {
                     items(eps.size) { i ->
                         val ep = eps[i]
-                        val year = Regex("^\\d{4}").find(ep.date)?.value.orEmpty()
-                        TextCard(ep.series.ifBlank { ep.title }, if (ep.series.isBlank()) "" else ep.title, year) { Playback.play(eps, i) }
+                        CoverTile(
+                            ep.series.ifBlank { ep.title },
+                            { Playback.play(eps, i) },
+                            fmtThisDay(ep.date, today.dayOfMonth, today.monthValue).ifBlank { null }
+                        ) { m -> EpisodeArt(ep, m) }
                     }
                     item(key = "more") { MoreTile { Nav.push(Screen.OnThisDay) } }
                 }
@@ -131,127 +135,17 @@ fun HomeTodayRow() {
     }
 }
 
-/** Row 2, "Live OTR Radio": six live stations, the ones you played most recently first. */
-@Composable
-fun HomeLiveRow(app: Context) {
-    remember {
-        LiveStations.load(app)
-        RadioTab.init(app)
-        0
-    }
-    val seed = LocalDate.now().toEpochDay()
-    val stations = remember(LiveStations.all, Store.recentStations.toList(), Store.favStations.size, RadioTab.lastLiveUrl, seed) {
-        LiveRowCore.pick(LiveStations.all, Store.recentStations.toList(), RadioTab.lastLiveUrl, Store.favStations.toList(), seed, ROW_MAX)
-    }
-    SectionTitle("Live OTR Radio")
-    if (stations.isEmpty()) {
-        RowNote("Looking for the stations…")
-    } else {
-        CoverRow {
-            items(stations.size) { i ->
-                val st = stations[i]
-                CoverTile(st.title, { Playback.playLive(st.toEpisode()) }) { m -> EpisodeArt(st.toEpisode(), m) }
-            }
-            item(key = "more") {
-                MoreTile {
-                    RadioTab.choose(app, true)
-                    Nav.tab(Screen.Radio)
-                }
-            }
-        }
-    }
-}
-
-private val OTR_WORDS = listOf("today", "yesterday", "2 days ago")
-
-/** Row 3, "OTR Cat today": the free daily episodes, with icons at the end for the other two days and View more. */
-@Composable
-fun HomeOtrcatRow() {
-    var day by rememberSaveable { mutableIntStateOf(0) }
-    val res by rememberCachedLoad("otrcat:$day") { OtrcatSite.day(OtrcatSite.TABS[day]) }
-    SectionTitle("OTR Cat " + OTR_WORDS[day])
-    val eps = when (val r = res) {
-        is Load.Ok -> remember(r) { r.v.episodes.map { it.asEpisode() }.take(ROW_MAX) }
-        else -> emptyList()
-    }
-    when (val r = res) {
-        is Load.Loading -> RowNote("Looking for the episodes…")
-        is Load.Err -> RowNote("OTRCAT could not be reached just now.")
-        is Load.Ok -> if (eps.isEmpty()) RowNote("No episodes were listed for this day.")
-    }
-    CoverRow {
-        items(eps.size) { i ->
-            val ep = eps[i]
-            CoverTile(ep.title, { Playback.play(eps, i) }) { m -> EpisodeArt(ep, m) }
-        }
-        val others = (0..2).filter { it != day }
-        items(others.size) { k ->
-            val d = others[k]
-            DayTile(OtrcatSite.LABELS[d], d == 1) { day = d }
-        }
-        item(key = "more") {
-            MoreTile {
-                Nav.browseTab = 2
-                Nav.tab(Screen.Browse)
-            }
-        }
-    }
-}
-
-/** The week's candidate classic shows, shared by the classics row (which loads them) and the show of the day card. */
-object ClassicsPoolState {
-    var pool by mutableStateOf<List<ClassicPick>>(emptyList())
-}
-
-/** A card under the buttons: one show picked for today. Nothing is drawn until the candidate shows are known. */
-@Composable
-fun HomeShowOfDay() {
-    val seed = LocalDate.now().toEpochDay()
-    val pool = ClassicsPoolState.pool
-    val pick = remember(pool, seed) {
-        ClassicsCore.showOfTheDay(pool, ClassicsCore.pickDaily(pool, seed), seed)
-    } ?: return
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable { Nav.push(Screen.SeriesEps(pick.name)) }
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                "Show of the day · " + ClassicsCore.label(pick.genre),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.secondary
-            )
-            Text(
-                pick.name,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Icon(Icons.Filled.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
-    }
-}
-
 /**
- * Row 4, "Listen to Classic Shows": one show from each of six genres, a different one each day; a tap opens the show.
- * The candidate shows are worked out once a week and kept; the day's six are chosen from them on the phone.
+ * A card under the buttons: one show picked for today, with its cover. The candidate shows are worked out once a week
+ * from the show directory and kept; the day's pick is made on the phone. Nothing is drawn until they are known.
  */
 @Composable
-fun HomeClassicsRow() {
+fun HomeShowOfDay() {
     val ctx = LocalContext.current.applicationContext
     val prefs = remember { ctx.getSharedPreferences("home", Context.MODE_PRIVATE) }
     var saved by remember { mutableStateOf(ClassicsCache.decode(prefs.getString("classicsPool", "").orEmpty())) }
     val have = saved
     val stale = have == null || ClassicsCache.isStale(have.first, System.currentTimeMillis())
-    LaunchedEffect(have) { ClassicsPoolState.pool = have?.second.orEmpty() }
     LaunchedEffect(stale) {
         if (!stale) return@LaunchedEffect
         delay(3000) // let the page appear first; this reads the whole show directory
@@ -271,26 +165,37 @@ fun HomeClassicsRow() {
             }
         }
     }
-    SectionTitle("Listen to Classic Shows")
     val seed = LocalDate.now().toEpochDay()
-    val picks = remember(saved, seed) { saved?.second?.let { ClassicsCore.pickDaily(it, seed) } }
-    if (picks == null || picks.isEmpty()) {
-        RowNote("Looking for the shows…")
-    } else {
-        CoverRow {
-            items(picks.size) { i ->
-                val p = picks[i]
-                CoverTile(p.name, { Nav.push(Screen.SeriesEps(p.name)) }, ClassicsCore.label(p.genre)) { m ->
-                    SeriesArt(p.name, p.genre, m)
-                }
-            }
-            item(key = "more") {
-                MoreTile {
-                    Nav.browseTab = 1
-                    Nav.tab(Screen.Browse)
-                }
-            }
+    val pool = have?.second.orEmpty()
+    val pick = remember(pool, seed) { ClassicsCore.showOfTheDay(pool, emptyList(), seed) } ?: return
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable { Nav.push(Screen.SeriesEps(pick.name)) }
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SeriesArt(pick.name, pick.genre, Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                "Show of the day",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.secondary
+            )
+            Text(
+                pick.name,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
+        Icon(Icons.Filled.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -350,52 +255,6 @@ private fun CoverTile(label: String, onClick: () -> Unit, sub: String? = null, a
     }
 }
 
-/** A card that is only text: the show's name large and bold on top, the episode's name smaller below, the year and a play mark at the foot. */
-@Composable
-private fun TextCard(series: String, episode: String, year: String, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .width(172.dp)
-            .height(TILE)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column {
-            Text(
-                series,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (episode.isNotBlank()) {
-                Text(
-                    episode,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                year,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
-            Icon(Icons.Filled.PlayArrow, "Play", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-        }
-    }
-}
-
 /** The last card of every row: opens the full list for that row. */
 @Composable
 private fun MoreTile(onClick: () -> Unit) {
@@ -422,36 +281,6 @@ private fun MoreTile(onClick: () -> Unit) {
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.padding(top = 4.dp)
-        )
-    }
-}
-
-/** A small icon tile at the end of the OTR Cat row that switches it to another day. */
-@Composable
-private fun DayTile(label: String, clock: Boolean, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .width(96.dp)
-            .height(TILE)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick)
-            .padding(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            painterResource(if (clock) R.drawable.ic_clock else R.drawable.ic_calendar),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(34.dp)
-        )
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 6.dp)
         )
     }
 }

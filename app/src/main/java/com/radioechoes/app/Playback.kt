@@ -318,14 +318,6 @@ object Playback {
         c.play()
     }
 
-    /** Saves the moment now playing as a bookmark (not for live radio). */
-    fun bookmarkNow() {
-        val ep = current ?: return
-        if (ep.isLive) return
-        Store.addBookmark(ep, positionMs)
-        message = "Bookmarked at " + BookmarkCore.label(positionMs)
-    }
-
     /**
      * Scan the dial: plays each working station for about ten seconds (counted from when it starts to play),
      * then moves to the next one, starting after the station now playing. Stops when the user taps a station,
