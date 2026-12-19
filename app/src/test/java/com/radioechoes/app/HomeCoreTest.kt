@@ -242,4 +242,26 @@ class HomeCoreTest {
         assertEquals(eps.map { it.id }, PlayedCore.visible(eps, emptyList(), null).map { it.id })
         assertEquals(0, PlayedCore.visible(eps, listOf(1, 2, 3, 4, 5), null).size)
     }
+
+    private fun dated(id: Int, date: String) = Episode(id, "t$id", "s", date)
+
+    @Test
+    fun broadcastOrder_isOldestFirst_undatedLast_andStableForEqualDates() {
+        val eps = listOf(
+            dated(1, "1948.03.02"), dated(2, ""), dated(3, "1937.06.22"), dated(4, "1948.03.02"),
+            dated(5, "1937"), dated(6, "1948.xx.xx"), dated(7, "1937.06.xx"), dated(8, "1949.01.15")
+        )
+        assertEquals(listOf(5, 7, 3, 6, 1, 4, 8, 2), EpisodeOrder.oldestFirst(eps).map { it.id })
+        assertEquals(0, EpisodeOrder.oldestFirst(emptyList()).size)
+    }
+
+    @Test
+    fun broadcastOrderKey_readsTheSiteAndArchiveDateForms() {
+        assertEquals(19370622, EpisodeOrder.key("1937.06.22"))
+        assertEquals(19370600, EpisodeOrder.key("1937.06.xx"))
+        assertEquals(19370000, EpisodeOrder.key("1937.xx.xx"))
+        assertEquals(19370000, EpisodeOrder.key("1937"))
+        assertEquals(Int.MAX_VALUE, EpisodeOrder.key(""))
+        assertEquals(Int.MAX_VALUE, EpisodeOrder.key("unknown"))
+    }
 }

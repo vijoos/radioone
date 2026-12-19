@@ -60,6 +60,15 @@ object Store {
     var hidePlayed by mutableStateOf(false)
         private set
 
+    /** When on, the episodes of a show are listed (and played) in broadcast order, oldest first. */
+    var oldestFirst by mutableStateOf(false)
+        private set
+
+    fun changeOldestFirst(on: Boolean) {
+        oldestFirst = on
+        sp.edit().putBoolean("oldestFirst", on).apply()
+    }
+
     fun changeHidePlayed(on: Boolean) {
         hidePlayed = on
         sp.edit().putBoolean("hidePlayed", on).apply()
@@ -69,6 +78,7 @@ object Store {
         app = a
         sp = a.getSharedPreferences("radioechoes", Context.MODE_PRIVATE)
         hidePlayed = sp.getBoolean("hidePlayed", false)
+        oldestFirst = sp.getBoolean("oldestFirst", false)
         favorites.addAll(readEpisodes("fav"))
         history.addAll(readEpisodes("hist"))
         val savedTheme = if (sp.contains("theme")) sp.getInt("theme", ThemeCore.MONO_LIGHT) else null

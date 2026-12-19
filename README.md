@@ -167,3 +167,12 @@ ten seconds and hops to the next until you tap Stop or a station.
   screens still have them).
 - Podcasts: the "Check all podcasts", progress bar and failed-feed buttons are removed. Feeds that did not work stay hidden
   with a "Show them" button, and the quiet weekly retry still runs.
+
+## Version 3.4
+- Show pages have "Site order / Oldest first". Oldest first lists the episodes by broadcast date (undated ones last), and
+  Play all and auto-play follow that order. The choice is remembered.
+- Search is on Home (a box under the title) and the Search tab is gone. One search: RadioEchoes first; if it finds nothing or
+  cannot be reached, the Internet Archive is searched instead. The source icon in the player is unchanged.
+- Browse > Genres: smaller covers, three to a row, with the name (and episode count) below each.
+- Podcasts: the list no longer starts empty until you leave and come back. Podcasts marked as failed are removed once, on
+  the first start of this version (Restore at the foot of the list brings any back); no automatic checking any more.

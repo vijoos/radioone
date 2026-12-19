@@ -120,14 +120,15 @@ fun PodcastsPanel() {
             }
         } else {
             val removedCount = Store.removedFeeds.size
+            val ready = Podcasts.ready // read here, so the list is built again as soon as the built-in list has been read
             val all = Podcasts.everything()
             val base = if (ui.filter == 1) all.filter { Store.isFollowing(it.url) } else all
             val visible = if (ui.showHidden || ui.filter == 1) base else base.filter { !Podcasts.isHidden(it.url) || Store.isFollowing(it.url) }
-            val shown = remember(visible, ui.q) { PodcastCore.search(visible, ui.q) }
+            val shown = remember(visible, ui.q, ready) { PodcastCore.search(visible, ui.q) }
             val hiddenNow = if (ui.filter == 0) Podcasts.hiddenCount() else 0
             val hidden = if (ui.filter == 0 && !ui.showHidden) hiddenNow else 0
             LazyColumn(Modifier.fillMaxSize(), state = listState) {
-                if (!Podcasts.ready) {
+                if (!ready) {
                     item(key = "loading") { Center { Text("Loading the list…") } }
                 } else if (shown.isEmpty()) {
                     item(key = "none") {

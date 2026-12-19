@@ -275,6 +275,19 @@ object Podcasts {
         }
     }
 
+    /**
+     * Once, in version 3.4: every podcast marked as failed (and not followed) is taken out of the list, so the dead ones are gone
+     * without checking them again. Restore (at the foot of the podcast list) brings any of them back.
+     */
+    fun purgeFailedOnce() {
+        val p = prefs() ?: return
+        if (p.getBoolean("purged34", false)) return
+        p.edit().putBoolean("purged34", true).apply()
+        val urls = PodcastCore.failedUrls(p.all.keys).filter { !Store.isFollowing(it) }
+        urls.forEach { Store.removeFeed(it); newCounts.remove(it) }
+        failedTick++
+    }
+
     /** The quiet weekly retry: when the app opens on an unmetered connection, feeds marked as failed get another chance. */
     suspend fun autoRetry() {
         val p = prefs() ?: return

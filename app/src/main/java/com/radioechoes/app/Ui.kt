@@ -390,6 +390,9 @@ object Nav {
     /** Which Browse tab is open: 0 Genres, 1 Series, 2 Today, 3 More (Home's View more cards set this before opening Browse). */
     var browseTab by mutableStateOf(0)
 
+    /** What was typed in Home's search box; the search page starts with it. */
+    var searchQuery by mutableStateOf("")
+
     fun push(s: Screen) { stack.add(s) }
     fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     fun tab(s: Screen) { stack.clear(); stack.add(s) }
@@ -401,7 +404,6 @@ private val tabs = listOf(
     NavTab(Screen.Home, "Home", Icons.Filled.Home),
     NavTab(Screen.Radio, "Radio", Icons.Filled.Radio),
     NavTab(Screen.Browse, "Browse", Icons.Filled.GridView),
-    NavTab(Screen.Search, "Search", Icons.Filled.Search),
     NavTab(Screen.Library, "Library", Icons.Filled.LibraryMusic)
 )
 
@@ -900,18 +902,19 @@ fun PageScreen(
             extra()
             BrowserButton(url)
         }
-        LoadView(st) { page -> PageBody(page, showFilter = true, scrollKey = "page:$url") }
+        LoadView(st) { page -> PageBody(page, showFilter = true, scrollKey = "page:$url", orderSwitch = defaultSeries != null) }
     }
 }
 
 @Composable
-fun PageBody(page: Page, showFilter: Boolean, scrollKey: String = "") {
+fun PageBody(page: Page, showFilter: Boolean, scrollKey: String = "", orderSwitch: Boolean = false) {
     var q by rememberSaveable { mutableStateOf("") }
     val allEps = remember(page, q) {
         if (q.isBlank()) page.episodes
         else page.episodes.filter { it.title.contains(q, true) || it.series.contains(q, true) }
     }
-    val eps = if (Store.hidePlayed) PlayedCore.visible(allEps, Store.played.keys, Playback.current?.id) else allEps
+    val ordered = if (orderSwitch && Store.oldestFirst) EpisodeOrder.oldestFirst(allEps) else allEps
+    val eps = if (Store.hidePlayed) PlayedCore.visible(ordered, Store.played.keys, Playback.current?.id) else ordered
     val ser = remember(page, q) {
         if (q.isBlank()) page.series else page.series.filter { it.name.contains(q, true) }
     }
@@ -937,6 +940,14 @@ fun PageBody(page: Page, showFilter: Boolean, scrollKey: String = "") {
                     label = { Text("Filter this list") },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                 )
+            }
+        }
+        if (orderSwitch && allEps.size > 1) {
+            item(key = "order") {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton("Site order", !Store.oldestFirst) { Store.changeOldestFirst(false) }
+                    PillButton("Oldest first", Store.oldestFirst) { Store.changeOldestFirst(true) }
+                }
             }
         }
         if (eps.isNotEmpty()) {
@@ -1018,8 +1029,8 @@ fun GenreScreen(key: String) {
 
 /** Search results, 50 at a time, with a "Load 50 more" bar under the list. */
 @Composable
-fun SearchResults(q: String) {
-    val first by rememberLoad(q) { Site.loadPage(Site.searchPageUrl(q, 1), null, false) }
+fun SearchResults(q: String, preloaded: Page? = null) {
+    val first: Load<Page> = if (preloaded != null) Load.Ok(preloaded) else rememberLoad(q) { Site.loadPage(Site.searchPageUrl(q, 1), null, false) }.value
     var extra by remember(q) { mutableStateOf<List<Episode>>(emptyList()) }
     var nextPage by remember(q) { mutableStateOf(2) }
     var busy by remember(q) { mutableStateOf(false) }
@@ -1101,13 +1112,35 @@ fun BackupSection() {
     }
 }
 
+/** The search box at the top of Home: typing a name and pressing search opens the results. */
+@Composable
+fun HomeSearchBar() {
+    var text by rememberSaveable { mutableStateOf("") }
+    val go: () -> Unit = {
+        val q = text.trim()
+        if (q.isNotEmpty()) {
+            Nav.searchQuery = q
+            Nav.push(Screen.Search)
+        }
+    }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        singleLine = true,
+        placeholder = { Text("Search shows and episodes") },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { go() }),
+        trailingIcon = { IconButton(onClick = { go() }) { Icon(Icons.Filled.Search, "Search") } },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+    )
+}
+
 @Composable
 fun SearchScreen() {
-    var text by rememberSaveable { mutableStateOf("") }
-    var submitted by rememberSaveable { mutableStateOf("") }
-    var mode by rememberSaveable { mutableStateOf(0) }
+    var text by rememberSaveable { mutableStateOf(Nav.searchQuery) }
+    var submitted by rememberSaveable { mutableStateOf(Nav.searchQuery.trim()) }
     Column(Modifier.fillMaxSize()) {
-        Header("Search")
+        Header("Search", onBack = { Nav.pop() })
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
@@ -1118,30 +1151,40 @@ fun SearchScreen() {
             trailingIcon = {
                 IconButton(onClick = { submitted = text.trim() }) { Icon(Icons.Filled.Search, "Search") }
             },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
         )
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            PillButton("All", mode == 0) { mode = 0 }
-            PillButton("RadioEchoes", mode == 1) { mode = 1 }
-            PillButton("Internet Archive", mode == 2) { mode = 2 }
-            PillButton("Podcasts", mode == 3) { mode = 3 }
-        }
         if (submitted.isNotBlank()) {
-            when (mode) {
-                1 -> SearchResults(submitted)
-                2 -> ArchiveResults(submitted)
-                3 -> PodcastSearchResults(submitted)
-                else -> Column(Modifier.fillMaxSize()) {
-                    ArchiveStrip(submitted) { mode = 2 }
-                    Box(Modifier.weight(1f)) { SearchResults(submitted) }
-                }
-            }
+            SearchEverywhere(submitted)
         } else {
             Center { Text("Type a name above, for example “Lone Ranger”.", textAlign = TextAlign.Center) }
         }
+    }
+}
+
+/** One search: RadioEchoes first; when it finds nothing or cannot be reached, the Internet Archive is searched instead. */
+@Composable
+fun SearchEverywhere(q: String) {
+    val site by rememberLoad("search:$q") { Site.loadPage(Site.searchPageUrl(q, 1), null, false) }
+    when (val r = site) {
+        is Load.Loading -> Center { Text("Searching…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        is Load.Ok -> {
+            if (r.v.episodes.isNotEmpty() || r.v.series.isNotEmpty()) SearchResults(q, r.v)
+            else ArchiveFallback(q, "RadioEchoes has nothing for “$q”, so this is from the Internet Archive.")
+        }
+        is Load.Err -> ArchiveFallback(q, "RadioEchoes could not be reached, so this is from the Internet Archive.")
+    }
+}
+
+@Composable
+private fun ArchiveFallback(q: String, note: String) {
+    Column(Modifier.fillMaxSize()) {
+        Text(
+            note,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Box(Modifier.weight(1f)) { ArchiveResults(q) }
     }
 }
 

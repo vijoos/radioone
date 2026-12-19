@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,11 +71,11 @@ import androidx.compose.ui.unit.sp
 fun HomeScreen() {
     val app = LocalContext.current.applicationContext
     LaunchedEffect(Unit) {
-        delay(8000) // well after the page has appeared
-        Podcasts.autoRetry()
+        Podcasts.purgeFailedOnce()
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "title") { HomeTitle() }
+        item(key = "search") { HomeSearchBar() }
         item(key = "quick") { HomeQuickRow(app) }
         item(key = "sotd") { HomeShowOfDay() }
         item(key = "today") { HomeTodayRow() }
@@ -280,13 +281,13 @@ fun GenresTab() {
             is Load.Ok -> {
                 val head = main.mapNotNull { k -> g.v.firstOrNull { it.key == k } }
                 val rest = g.v.filter { l -> main.none { it == l.key } }
-                itemsIndexed(head.chunked(2), key = { _, pair -> "m:" + pair.first().key }) { _, pair -> GenreRow(pair) }
+                itemsIndexed(head.chunked(3), key = { _, pair -> "m:" + pair.first().key }) { _, pair -> GenreRow(pair) }
                 item(key = "more") {
                     TextButton(onClick = { more = !more }, modifier = Modifier.padding(horizontal = 8.dp)) {
                         Text(if (more) "Fewer genres" else "More genres (${rest.size})")
                     }
                 }
-                if (more) itemsIndexed(rest.chunked(2), key = { _, pair -> "r:" + pair.first().key }) { _, pair -> GenreRow(pair) }
+                if (more) itemsIndexed(rest.chunked(3), key = { _, pair -> "r:" + pair.first().key }) { _, pair -> GenreRow(pair) }
             }
         }
     }
@@ -296,34 +297,40 @@ fun GenresTab() {
 private fun GenreRow(pair: List<LinkItem>) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         pair.forEach { l -> GenreTile(l.key, l.label, Modifier.weight(1f)) { Nav.push(Screen.Genre(l.key)) } }
-        if (pair.size == 1) Spacer(Modifier.weight(1f))
+        repeat(3 - pair.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
+/** A small genre cover with its name below it (and the number of episodes under that). */
 @Composable
 fun GenreTile(name: String, label: String, modifier: Modifier, onClick: () -> Unit) {
     val key = Art.key(name)
-    Box(
-        modifier
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
-    ) {
+    Column(modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Image(
             painterResource(Art.coverRes(LocalContext.current, key)), contentDescription = name,
-            contentScale = ContentScale.Crop, colorFilter = coverFilter(), modifier = Modifier.fillMaxWidth().aspectRatio(1f)
+            contentScale = ContentScale.Crop, colorFilter = coverFilter(),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp))
+        )
+        Text(
+            name,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp)
         )
         if (label.isNotBlank()) {
             Text(
-                label, color = Color.White, style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
             )
         }
     }

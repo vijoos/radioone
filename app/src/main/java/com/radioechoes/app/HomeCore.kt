@@ -152,6 +152,20 @@ object ClassicsCore {
     }
 }
 
+object EpisodeOrder {
+    /** "1937.06.22", "1937.06", "1937.06.xx" or "1937" as a sortable number (1937_06_22); 0 parts when unknown; Int.MAX_VALUE when there is no year. */
+    fun key(date: String): Int {
+        val p = date.split(".", "-")
+        val y = p.getOrNull(0)?.takeIf { it.length == 4 && it.all(Char::isDigit) }?.toInt() ?: return Int.MAX_VALUE
+        val m = p.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..12 } ?: 0
+        val d = p.getOrNull(2)?.toIntOrNull()?.takeIf { it in 1..31 } ?: 0
+        return y * 10000 + m * 100 + d
+    }
+
+    /** Broadcast order: oldest first; episodes without a date stay at the end, and equal dates keep their order. */
+    fun oldestFirst(eps: List<Episode>): List<Episode> = eps.sortedBy { key(it.date) }
+}
+
 object PlayedCore {
     /** The episodes to list when "hide played" is on: those not marked played, plus the one playing now. */
     fun visible(eps: List<Episode>, playedIds: Collection<Int>, currentId: Int?): List<Episode> {
