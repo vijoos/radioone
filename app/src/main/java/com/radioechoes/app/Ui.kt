@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -389,6 +390,9 @@ object Nav {
 
     /** Which Browse tab is open: 0 Genres, 1 Series, 2 Today, 3 More (Home's View more cards set this before opening Browse). */
     var browseTab by mutableStateOf(0)
+
+    /** Which Library tab to open next (3 = History); read once when Library opens. */
+    var libraryTab by mutableStateOf(0)
 
     /** What was typed in Home's search box; the search page starts with it. */
     var searchQuery by mutableStateOf("")
@@ -1192,7 +1196,7 @@ private fun ArchiveFallback(q: String, note: String) {
 
 @Composable
 fun LibraryScreen() {
-    var tab by rememberSaveable { mutableStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(Nav.libraryTab.also { Nav.libraryTab = 0 }) }
     LaunchedEffect(Unit) { Store.reconcileDownloads() }
     Column(Modifier.fillMaxSize()) {
         Header("Library") {
@@ -1394,6 +1398,9 @@ fun SettingsScreen() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        SectionTitle("Credits and support")
+        val creditUri = LocalUriHandler.current
+        CreditCore.ALL.forEach { c -> LinkRow(c.name, "Support " + c.name) { creditUri.openUri(c.url) } }
         SectionTitle("Storage")
         val recCtx = LocalContext.current.applicationContext
         val recBytes = remember(Recorder.version) { Recorder.list(recCtx).sumOf { it.length() } }
@@ -1544,8 +1551,9 @@ fun PlayerScreen() {
                     TextButton(onClick = { Nav.showPlayer = false; Nav.push(Screen.SeriesEps(ep.series)) }) { Text(ep.series, color = MaterialTheme.colorScheme.primary) }
                 }
             }
-            if (ep.date.isNotBlank()) Text("Broadcast ${ep.date}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            if (ep.date.isNotBlank()) Text("Broadcast ${fmtAired(ep.date).ifBlank { ep.date }}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             SourceBadge(Playback.source)
+            SourceCredit()
             Spacer(Modifier.weight(1f))
 
             if (ep.isLive) {
@@ -1690,4 +1698,17 @@ fun PlayerScreen() {
             }
         }
     }
+}
+
+/** A short line under the player: where the show is hosted and a tap-through to support it (nothing for live radio). */
+@Composable
+fun SourceCredit(color: Color = MaterialTheme.colorScheme.onSurfaceVariant, modifier: Modifier = Modifier) {
+    val credit = CreditCore.forSource(Playback.source.name) ?: return
+    val uri = LocalUriHandler.current
+    Text(
+        credit.text,
+        color = color,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = modifier.clickable { uri.openUri(credit.url) }.padding(vertical = 4.dp)
+    )
 }

@@ -169,6 +169,7 @@ fun ChannelsScreen() {
                         )
                         val aired = if (here && ep != null) fmtAired(ep.date) else ""
                         if (aired.isNotEmpty()) Text("Aired $aired", fontSize = 12.sp, color = muted)
+                        if (here) SourceCredit(color = muted)
                     }
                     if (here && ep != null) {
                         Spacer(Modifier.width(10.dp))

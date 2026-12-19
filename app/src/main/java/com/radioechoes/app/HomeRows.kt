@@ -53,7 +53,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 
-private val TILE = 124.dp
+private val TILE = 104.dp
 private const val ROW_MAX = 6
 
 /** The top of Home: the app's name and the way into Settings. */
@@ -199,6 +199,80 @@ fun HomeShowOfDay() {
     }
 }
 
+private val OTR_WORDS = listOf("today", "yesterday", "2 days ago")
+
+/** Row 3, "OTR Cat today": the free daily episodes, with icons at the end for the other two days and View more. */
+@Composable
+fun HomeOtrcatRow() {
+    var day by rememberSaveable { mutableIntStateOf(0) }
+    val res by rememberCachedLoad("otrcat:$day") { OtrcatSite.day(OtrcatSite.TABS[day]) }
+    SectionTitle("OTR Cat " + OTR_WORDS[day])
+    val eps = when (val r = res) {
+        is Load.Ok -> remember(r) { r.v.episodes.map { it.asEpisode() }.take(ROW_MAX) }
+        else -> emptyList()
+    }
+    when (val r = res) {
+        is Load.Loading -> RowNote("Looking for the episodes…")
+        is Load.Err -> RowNote("OTRCAT could not be reached just now.")
+        is Load.Ok -> if (eps.isEmpty()) RowNote("No episodes were listed for this day.")
+    }
+    CoverRow {
+        items(eps.size) { i ->
+            val ep = eps[i]
+            CoverTile(ep.title, { Playback.play(eps, i) }) { m -> EpisodeArt(ep, m) }
+        }
+        val others = (0..2).filter { it != day }
+        items(others.size) { k ->
+            val d = others[k]
+            DayTile(OtrcatSite.LABELS[d], d == 1) { day = d }
+        }
+        item(key = "more") {
+            MoreTile {
+                Nav.browseTab = 2
+                Nav.tab(Screen.Browse)
+            }
+        }
+    }
+}
+
+private const val RECENT_MAX = 8
+
+/** "Recently played" on Home: the last things played (episodes, OTR Cat, live radio), one under the other, each with its cover. */
+@Composable
+fun HomeRecentList() {
+    val list = Store.history.take(RECENT_MAX)
+    if (list.isEmpty()) return
+    SectionTitle("Recently played", "See all") {
+        Nav.libraryTab = 3
+        Nav.tab(Screen.Library)
+    }
+    list.forEachIndexed { i, ep ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable { Playback.play(list, i) }
+                .padding(horizontal = 16.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            EpisodeArt(ep, Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(ep.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val sub = ep.subtitle()
+                if (sub.isNotBlank()) {
+                    Text(
+                        sub,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun RowNote(text: String) {
     Text(
@@ -217,40 +291,32 @@ private fun CoverRow(content: LazyListScope.() -> Unit) {
     )
 }
 
-/** One square cover with the name (and, if given, a small line under it) over a dark strip along its bottom edge. */
+/** One square cover with its name (and, if given, a small line such as the date) below it. */
 @Composable
 private fun CoverTile(label: String, onClick: () -> Unit, sub: String? = null, art: @Composable (Modifier) -> Unit) {
-    Box(
+    Column(
         Modifier
-            .size(TILE)
-            .clip(RoundedCornerShape(14.dp))
+            .width(TILE)
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
     ) {
-        art(Modifier.fillMaxSize())
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
-                .padding(horizontal = 6.dp, vertical = 6.dp)
-        ) {
+        art(Modifier.size(TILE).clip(RoundedCornerShape(12.dp)))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        if (sub != null) {
             Text(
-                label,
-                color = Color.White,
+                sub,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (sub != null) {
-                Text(
-                    sub,
-                    color = Color(0xFFDDDDDD),
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
         }
     }
 }
@@ -260,7 +326,7 @@ private fun CoverTile(label: String, onClick: () -> Unit, sub: String? = null, a
 private fun MoreTile(onClick: () -> Unit) {
     Column(
         Modifier
-            .width(96.dp)
+            .width(TILE)
             .height(TILE)
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.primaryContainer)
@@ -281,6 +347,36 @@ private fun MoreTile(onClick: () -> Unit) {
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+}
+
+/** A small icon tile at the end of the OTR Cat row that switches it to another day. */
+@Composable
+private fun DayTile(label: String, clock: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .width(TILE)
+            .height(TILE)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            painterResource(if (clock) R.drawable.ic_clock else R.drawable.ic_calendar),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(34.dp)
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp)
         )
     }
 }

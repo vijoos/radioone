@@ -215,7 +215,7 @@ object Playback {
 
     /** Puts the last episode back in the player (paused) so you can carry on where you left off. */
     private fun restoreLast(c: MediaController) {
-        val ep = Store.history.firstOrNull() ?: return
+        val ep = Store.history.firstOrNull { !it.isLive } ?: return
         val pos = Store.position(ep.id)
         if (pos < 30_000) return
         queueMap[ep.id] = ep
@@ -259,7 +259,7 @@ object Playback {
         current = ep
         hasMedia = true
         source = sourceOf(ep, item.localConfiguration?.uri)
-        if (!ep.isLive) Store.addHistory(ep)
+        Store.addHistory(ep)
     }
 
     private fun refreshQueue(c: MediaController) {

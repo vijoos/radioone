@@ -264,4 +264,16 @@ class HomeCoreTest {
         assertEquals(Int.MAX_VALUE, EpisodeOrder.key(""))
         assertEquals(Int.MAX_VALUE, EpisodeOrder.key("unknown"))
     }
+
+    @Test
+    fun credits_pointToTheRightPlaces_andLiveRadioHasNone() {
+        assertEquals("https://radioechoes.com/?page=support", CreditCore.forSource("RADIOECHOES")!!.url)
+        assertEquals("https://archive.org/donate", CreditCore.forSource("ARCHIVE")!!.url)
+        assertEquals("https://www.otrcat.com", CreditCore.forSource("OTRCAT")!!.url)
+        assertEquals(null, CreditCore.forSource("LIVE"))
+        assertEquals(null, CreditCore.forSource("NONE"))
+        assertTrue(CreditCore.forSource("ARCHIVE")!!.text.contains("Internet Archive"))
+        assertEquals(3, CreditCore.ALL.size)
+        for (c in CreditCore.ALL) assertTrue(c.url.startsWith("https://") && c.text.isNotBlank())
+    }
 }

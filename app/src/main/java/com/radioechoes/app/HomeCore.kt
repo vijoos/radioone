@@ -152,6 +152,24 @@ object ClassicsCore {
     }
 }
 
+/** Where a show is hosted and where to support it. */
+class Credit(val name: String, val text: String, val url: String)
+
+object CreditCore {
+    val ECHO = Credit("RadioEchoes", "These shows come from RadioEchoes. Please support them by visiting radioechoes.com.", "https://radioechoes.com/?page=support")
+    val ARCHIVE = Credit("Internet Archive", "This show is hosted by the Internet Archive, a non-profit library. Please support it by visiting archive.org.", "https://archive.org/donate")
+    val OTRCAT = Credit("OTRCAT", "These episodes come from OTRCAT. Please support them by visiting otrcat.com.", "https://www.otrcat.com")
+    val ALL = listOf(ECHO, ARCHIVE, OTRCAT)
+
+    /** The credit for what is playing: "RADIOECHOES", "ARCHIVE" or "OTRCAT" (the names of the app's audio sources); none for live radio. */
+    fun forSource(name: String): Credit? = when (name) {
+        "RADIOECHOES" -> ECHO
+        "ARCHIVE" -> ARCHIVE
+        "OTRCAT" -> OTRCAT
+        else -> null
+    }
+}
+
 object EpisodeOrder {
     /** "1937.06.22", "1937.06", "1937.06.xx" or "1937" as a sortable number (1937_06_22); 0 parts when unknown; Int.MAX_VALUE when there is no year. */
     fun key(date: String): Int {

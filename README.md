@@ -176,3 +176,15 @@ ten seconds and hops to the next until you tap Stop or a station.
 - Browse > Genres: smaller covers, three to a row, with the name (and episode count) below each.
 - Podcasts: the list no longer starts empty until you leave and come back. Podcasts marked as failed are removed once, on
   the first start of this version (Restore at the foot of the list brings any back); no automatic checking any more.
+
+## Version 3.5
+- Home: "Recently played" under This Day That Year: the last 8 things played (episodes, OTR Cat and now also live radio),
+  one under the other, each with its cover; "See all" opens Library > History. Live radio is now kept in History too (plays
+  from before this version are not there).
+- Home: the OTR Cat row is back (today's free episodes, then the Yesterday and 2 days ago tiles and View more).
+- Home covers are smaller (104 dp) with the name, and the date where there is one, written below each cover.
+- Now Playing shows the broadcast date as day/month/year (22/06/1937).
+- Now Playing and the Auto card show where the show is hosted, with a tap-through: Internet Archive, RadioEchoes or OTRCAT
+  (nothing for live radio).
+- Settings > Credits and support: links for RadioEchoes (radioechoes.com/?page=support), the Internet Archive (archive.org/donate)
+  and OTRCAT (otrcat.com).
