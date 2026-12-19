@@ -48,6 +48,11 @@ object Recorder {
     var lastMessage by mutableStateOf<String?>(null)
 
     @Volatile var bytes: Long = 0L
+
+    /** When a scheduled recording must stop (0 = no limit: it runs until stopped). */
+    @Volatile var stopAtMs: Long = 0L
+
+    fun timeUp(): Boolean = stopAtMs > 0 && System.currentTimeMillis() >= stopAtMs
     @Volatile var stopFlag = false
     @Volatile var call: Call? = null
 
@@ -56,7 +61,7 @@ object Recorder {
     fun dir(ctx: Context): File = File(ctx.filesDir, "recordings").also { it.mkdirs() }
 
     /** Starts recording a live station (one recording at a time). */
-    fun start(ctx: Context, station: Episode) {
+    fun start(ctx: Context, station: Episode, maxSeconds: Int = 0) {
         if (active) return
         if (station.url.lowercase().contains(".m3u8")) {
             lastMessage = "This station can't be recorded (it sends a playlist, not a plain stream)."
@@ -66,6 +71,7 @@ object Recorder {
             .setAction(RecordingService.ACTION_START)
             .putExtra("url", station.url)
             .putExtra("title", station.title)
+            .putExtra("maxSec", maxSeconds)
         ContextCompat.startForegroundService(ctx, i)
     }
 
@@ -75,8 +81,9 @@ object Recorder {
         call?.cancel()
     }
 
-    internal fun begin(station: String) {
+    internal fun begin(station: String, maxSeconds: Int = 0) {
         stopFlag = false
+        stopAtMs = if (maxSeconds > 0) System.currentTimeMillis() + maxSeconds * 1000L else 0L
         bytes = 0L
         title = station
         startedAt = System.currentTimeMillis()
@@ -160,9 +167,10 @@ class RecordingService : Service() {
             ACTION_START -> {
                 val url = intent?.getStringExtra("url").orEmpty()
                 val title = intent?.getStringExtra("title").orEmpty().ifEmpty { "Radio" }
+                val maxSec = intent?.getIntExtra("maxSec", 0) ?: 0
                 goForeground(title)
                 if (worker?.isAlive != true && url.isNotEmpty()) {
-                    Recorder.begin(title)
+                    Recorder.begin(title, maxSec)
                     worker = Thread { record(url, title) }.also { it.start() }
                 }
             }
@@ -209,7 +217,7 @@ class RecordingService : Service() {
         var failures = 0
         var note: String? = null
         try {
-            while (!Recorder.stopFlag && failures < 6) {
+            while (!Recorder.stopFlag && !Recorder.timeUp() && failures < 6) {
                 if (written >= RecordingCore.MAX_BYTES) {
                     note = "Recording stopped: it reached the size limit."
                     break
@@ -234,7 +242,7 @@ class RecordingService : Service() {
                         val base = written
                         got = RecordingCore.copy(
                             body.byteStream(), out!!,
-                            stop = { Recorder.stopFlag || lowSpace() },
+                            stop = { Recorder.stopFlag || Recorder.timeUp() || lowSpace() },
                             maxBytes = RecordingCore.MAX_BYTES - base,
                             onBytes = { Recorder.bytes = base + it }
                         )
@@ -246,6 +254,7 @@ class RecordingService : Service() {
                 if (got > 0) failures = 0 else failures++
                 if (!Recorder.stopFlag && failures > 0) Thread.sleep(3000)
             }
+            if (Recorder.timeUp() && note == null) note = "Scheduled recording finished."
             if (failures >= 6 && !Recorder.stopFlag) note = "Recording stopped: the station stopped responding."
         } catch (e: Exception) {
             note = "Recording stopped: ${e.message ?: "something went wrong"}."

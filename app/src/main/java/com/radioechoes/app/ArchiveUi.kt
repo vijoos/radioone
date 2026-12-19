@@ -26,6 +26,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.SubcomposeAsyncImage
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -34,7 +38,15 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** One Internet Archive item found by a search; tapping it opens the episodes inside. */
+@Composable
+private fun ArchiveMark() {
+    Icon(
+        painterResource(R.drawable.ic_src_archive), contentDescription = null,
+        tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp)
+    )
+}
+
+/** One Internet Archive item found by a search, with its own small picture; tapping it opens the episodes inside. */
 @Composable
 fun ArchiveItemRow(item: ArchiveItem) {
     Row(
@@ -44,9 +56,14 @@ fun ArchiveItemRow(item: ArchiveItem) {
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            painterResource(R.drawable.ic_src_archive), contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp)
+        SubcomposeAsyncImage(
+            model = ArchiveParse.thumbUrl(item.identifier),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            colorFilter = coverFilter(),
+            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)),
+            loading = { ArchiveMark() },
+            error = { ArchiveMark() }
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

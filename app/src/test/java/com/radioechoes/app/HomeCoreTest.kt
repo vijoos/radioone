@@ -134,4 +134,112 @@ class HomeCoreTest {
         assertTrue("the cache must not grow without limit, kept $kept", kept <= 61)
         assertEquals(200, c.get<Int>("k200", t0 + 300, 600_000))
     }
+
+    private val bigSite = listOf(
+        show("The Jack Benny Program", 900, "Comedy"), show("Burns and Allen", 1200, "Comedy"), show("Fred Allen Show", 300, "Comedy"),
+        show("Dragnet", 500, "Detective", "Police"), show("Sam Spade", 250, "Detective"), show("Nero Wolfe", 100, "Detective"),
+        show("Gunsmoke", 480, "Western"), show("Have Gun Will Travel", 300, "Western"), show("Wild Wild West", 700, "Western"),
+        show("X Minus One", 120, "SciFi"), show("Dimension X", 50, "SciFi"),
+        show("Suspense", 1500, "Thriller", "Mystery"), show("The Whistler", 600, "Thriller"), show("Lights Out", 200, "Thriller", "Horror"),
+        show("Lux Radio Theatre", 800, "Drama"), show("Cavalcade of America", 400, "Drama"),
+        show("Cinnamon Bear", 26, "Children")
+    )
+
+    @Test
+    fun pool_holdsTheShortlistShowsTheSiteHas_andNothingElseOfThosePlanGenres() {
+        val pool = ClassicsCore.candidatePool(bigSite)
+        val of = { g: String -> pool.filter { it.genre == g }.map { it.name } }
+        assertEquals(listOf("The Jack Benny Program", "Burns and Allen", "Fred Allen Show"), of("Comedy"))
+        assertEquals(listOf("Dragnet", "Sam Spade", "Nero Wolfe"), of("Detective"))
+        assertEquals(listOf("Gunsmoke", "Have Gun Will Travel"), of("Western"))
+        assertEquals(listOf("X Minus One", "Dimension X"), of("SciFi"))
+        assertEquals(listOf("Suspense", "The Whistler", "Lights Out"), of("Thriller"))
+        assertEquals(listOf("Lux Radio Theatre", "Cavalcade of America"), of("Drama"))
+        assertFalse("Wild Wild West is not on a shortlist", pool.any { it.name == "Wild Wild West" })
+    }
+
+    @Test
+    fun pool_usesTheBiggestShowWhenNoShortlistShowIsOnTheSite() {
+        val site = listOf(show("Some Western A", 40, "Western"), show("Some Western B", 90, "Western"), show("Dragnet", 500, "Detective"))
+        val pool = ClassicsCore.candidatePool(site)
+        assertEquals(listOf("Some Western B"), pool.filter { it.genre == "Western" }.map { it.name })
+    }
+
+    @Test
+    fun daily_oneShowPerGenre_inOrder_neverTwice_andSameAllDay() {
+        val pool = ClassicsCore.candidatePool(bigSite)
+        for (day in 20000L..20060L) {
+            val a = ClassicsCore.pickDaily(pool, day)
+            val b = ClassicsCore.pickDaily(pool, day)
+            assertEquals(listOf("Comedy", "Detective", "Western", "SciFi", "Thriller", "Drama"), a.map { it.genre })
+            assertEquals("same day, same shows", a.map { it.name }, b.map { it.name })
+            assertEquals("no show twice", 6, a.map { it.name }.distinct().size)
+            for (p in a) assertTrue("${p.name} must be in the pool for ${p.genre}", pool.any { it.name == p.name && it.genre == p.genre })
+        }
+    }
+
+    @Test
+    fun daily_changesFromDayToDay_andEveryShortlistShowComesUpSometime() {
+        val pool = ClassicsCore.candidatePool(bigSite)
+        val seen = HashSet<String>()
+        val rows = HashSet<String>()
+        for (day in 20000L..20400L) {
+            val a = ClassicsCore.pickDaily(pool, day)
+            rows.add(a.joinToString("|") { it.name })
+            a.forEach { seen.add(it.name) }
+        }
+        assertTrue("the row must vary, saw ${rows.size} different rows", rows.size > 20)
+        for (p in pool.filter { it.genre != "Children" }) assertTrue("${p.name} never came up", p.name in seen)
+    }
+
+    @Test
+    fun daily_aGenreWithNoShowIsSkipped_andTheGapIsFilledFromOtherGenres() {
+        val site = bigSite.filter { "Drama" !in it.genres }
+        val pool = ClassicsCore.candidatePool(site)
+        val a = ClassicsCore.pickDaily(pool, 20123L)
+        assertEquals(6, a.size)
+        assertFalse(a.any { it.genre == "Drama" })
+        assertTrue(a.any { it.name == "Cinnamon Bear" || it.genre == "Children" })
+        assertEquals(0, ClassicsCore.pickDaily(emptyList(), 1L).size)
+        assertEquals(0, ClassicsCore.candidatePool(emptyList()).size)
+    }
+
+    @Test
+    fun poolSurvivesTheCacheRoundTrip() {
+        val pool = ClassicsCore.candidatePool(bigSite)
+        val back = ClassicsCore.pickDaily(ClassicsCache.decode(ClassicsCache.encode(pool, 5L))!!.second, 20200L)
+        assertEquals(ClassicsCore.pickDaily(pool, 20200L).map { it.name }, back.map { it.name })
+    }
+
+    @Test
+    fun showOfTheDay_isNotInTodaysRow_whenAnotherShowIsAvailable_andSameAllDay() {
+        val pool = ClassicsCore.candidatePool(bigSite)
+        for (day in 20000L..20100L) {
+            val row = ClassicsCore.pickDaily(pool, day)
+            val a = ClassicsCore.showOfTheDay(pool, row, day)!!
+            assertEquals(a.name, ClassicsCore.showOfTheDay(pool, row, day)!!.name)
+            assertFalse("${a.name} is already in the row", row.any { it.name == a.name })
+            assertTrue(pool.any { it.name == a.name })
+        }
+    }
+
+    @Test
+    fun showOfTheDay_fallsBackToAnyShow_andIsNullWithoutOne() {
+        val pool = listOf(ClassicPick("Dragnet", "Detective"))
+        val row = ClassicsCore.pickDaily(pool, 1L)
+        assertEquals("Dragnet", ClassicsCore.showOfTheDay(pool, row, 1L)!!.name)
+        assertEquals(null, ClassicsCore.showOfTheDay(emptyList(), emptyList(), 1L))
+        assertEquals(null, ClassicsCore.showOfTheDay(listOf(ClassicPick("Cinnamon Bear", "Children")), emptyList(), 1L))
+    }
+
+    private fun ep(id: Int) = Episode(id, "t$id", "s")
+
+    @Test
+    fun hidePlayed_dropsPlayedEpisodes_butKeepsTheOnePlayingNow() {
+        val eps = (1..5).map { ep(it) }
+        assertEquals(listOf(1, 3, 5), PlayedCore.visible(eps, listOf(2, 4), null).map { it.id })
+        assertEquals(listOf(1, 2, 3, 5), PlayedCore.visible(eps, listOf(2, 4), 2).map { it.id })
+        assertEquals(eps.map { it.id }, PlayedCore.visible(eps, emptyList(), null).map { it.id })
+        assertEquals(0, PlayedCore.visible(eps, listOf(1, 2, 3, 4, 5), null).size)
+    }
 }

@@ -57,9 +57,19 @@ object Store {
     var genreStyle by mutableIntStateOf(0)
         private set
 
+    /** When on, episodes marked played are left out of show and podcast lists (they stay in History and Favourites). */
+    var hidePlayed by mutableStateOf(false)
+        private set
+
+    fun changeHidePlayed(on: Boolean) {
+        hidePlayed = on
+        sp.edit().putBoolean("hidePlayed", on).apply()
+    }
+
     fun init(a: Application) {
         app = a
         sp = a.getSharedPreferences("radioechoes", Context.MODE_PRIVATE)
+        hidePlayed = sp.getBoolean("hidePlayed", false)
         favorites.addAll(readEpisodes("fav"))
         history.addAll(readEpisodes("hist"))
         val savedTheme = if (sp.contains("theme")) sp.getInt("theme", ThemeCore.MONO_LIGHT) else null

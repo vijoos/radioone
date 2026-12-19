@@ -134,7 +134,7 @@ object Podcasts {
     }
 
     /** What the "check all podcasts" run is doing now (null when it is not running or was dismissed). */
-    class CheckProgress(val done: Int, val total: Int, val removed: Int, val unsure: Int, val finished: Boolean, val note: String = "")
+    class CheckProgress(val done: Int, val total: Int, val removed: Int, val unsure: Int, val finished: Boolean, val note: String = "", val retry: Boolean = false, val fixed: Int = 0)
 
     var check by mutableStateOf<CheckProgress?>(null)
         private set
@@ -217,6 +217,81 @@ object Podcasts {
             }
             check = CheckProgress(urls.size, urls.size, if (reliable) dead.size else 0, unsure, true, note)
         }
+    }
+
+    // ---------- trying failed feeds again ----------
+
+    private fun isMetered(): Boolean = try {
+        (app?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.isActiveNetworkMetered == true
+    } catch (e: Exception) {
+        false
+    }
+
+    /** Looks at each of [urls] again: a feed that answers is no longer marked as failed. Returns how many work again. */
+    private suspend fun retryUrls(urls: List<String>, onProgress: (done: Int, fixed: Int) -> Unit = { _, _ -> }): Int {
+        var fixed = 0
+        var done = 0
+        val gate = Semaphore(6)
+        coroutineScope {
+            urls.map { u ->
+                async {
+                    gate.withPermit {
+                        when (probe(u)) {
+                            FeedVerdict.OK -> { prefs()?.edit()?.remove("failed:$u")?.apply(); fixed++ }
+                            FeedVerdict.DEAD -> prefs()?.edit()?.putLong("failed:$u", System.currentTimeMillis())?.apply()
+                            FeedVerdict.UNSURE -> { }
+                        }
+                        done++
+                        onProgress(done, fixed)
+                    }
+                }
+            }.awaitAll()
+        }
+        failedTick++
+        return fixed
+    }
+
+    /** The "Try them again now" button: every feed marked as failed gets another chance. Nothing is removed. */
+    fun startRetry(scope: CoroutineScope) {
+        if (check?.finished == false) return
+        if (!online()) {
+            check = CheckProgress(0, 0, 0, 0, true, "There is no internet connection, so nothing was tried.", retry = true)
+            return
+        }
+        val urls = PodcastCore.failedUrls(prefs()?.all?.keys.orEmpty())
+        if (urls.isEmpty()) {
+            check = CheckProgress(0, 0, 0, 0, true, "No podcast is marked as failed.", retry = true)
+            return
+        }
+        check = CheckProgress(0, urls.size, 0, 0, false, retry = true)
+        checkJob = scope.launch {
+            try {
+                val fixed = retryUrls(urls) { d, f -> check = CheckProgress(d, urls.size, 0, 0, false, retry = true, fixed = f) }
+                check = CheckProgress(urls.size, urls.size, 0, 0, true, retry = true, fixed = fixed)
+            } catch (e: CancellationException) {
+                check = null
+                throw e
+            }
+        }
+    }
+
+    /** The quiet weekly retry: when the app opens on an unmetered connection, feeds marked as failed get another chance. */
+    suspend fun autoRetry() {
+        val p = prefs() ?: return
+        val now = System.currentTimeMillis()
+        if (!PodcastCore.autoRetryDue(p.getLong("autoRetryAt", 0L), now)) return
+        if (!online() || isMetered()) return
+        p.edit().putLong("autoRetryAt", now).apply()
+        val urls = PodcastCore.failedUrls(p.all.keys)
+        if (urls.isNotEmpty()) retryUrls(urls)
+    }
+
+    /** "Remove them": takes every podcast that is marked as failed (and not followed) out of the list; Restore brings them back. */
+    fun removeFailed() {
+        val urls = PodcastCore.failedUrls(prefs()?.all?.keys.orEmpty()).filter { !Store.isFollowing(it) }
+        urls.forEach { Store.removeFeed(it); newCounts.remove(it) }
+        failedTick++
+        check = CheckProgress(0, 0, urls.size, 0, true)
     }
 
     fun stopCheck() {

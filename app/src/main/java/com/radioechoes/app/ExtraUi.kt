@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,9 +69,14 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun HomeScreen() {
     val app = LocalContext.current.applicationContext
+    LaunchedEffect(Unit) {
+        delay(8000) // well after the page has appeared
+        Podcasts.autoRetry()
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "title") { HomeTitle() }
         item(key = "quick") { HomeQuickRow(app) }
+        item(key = "sotd") { HomeShowOfDay() }
         item(key = "today") { HomeTodayRow() }
         item(key = "live") { HomeLiveRow(app) }
         item(key = "otrcat") { HomeOtrcatRow() }

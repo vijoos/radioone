@@ -144,8 +144,37 @@ object ArchiveParse {
             val (y, m, d) = it.destructured
             if (y.toInt() in 25..65 && validDay(m.toInt(), d.toInt())) return "19$y.$m.$d"
         }
+        // "March 2, 1947", "Mar 2 1947" and "2 March 1947"
+        Regex("(?i)(?<![a-z])(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?[ ._-]+(\\d{1,2})(?:st|nd|rd|th)?,?[ ._-]+(19[2-6]\\d)(?!\\d)").find(s)?.let {
+            val (mon, d, y) = it.destructured
+            monthNo(mon)?.let { m -> if (validDay(m, d.toInt())) return "%s.%02d.%02d".format(y, m, d.toInt()) }
+        }
+        Regex("(?i)(?<!\\d)(\\d{1,2})(?:st|nd|rd|th)?[ ._-]+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?,?[ ._-]+(19[2-6]\\d)(?!\\d)").find(s)?.let {
+            val (d, mon, y) = it.destructured
+            monthNo(mon)?.let { m -> if (validDay(m, d.toInt())) return "%s.%02d.%02d".format(y, m, d.toInt()) }
+        }
         return ""
     }
+
+    private fun monthNo(three: String): Int? =
+        listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec").indexOf(three.lowercase()).let { if (it < 0) null else it + 1 }
+
+    /**
+     * The date the Archive itself gives for an item ("date" in its details, never the upload date): a full date, a month, or just
+     * a year, as "YYYY.MM.DD", "YYYY.MM" or "YYYY". Empty when there is none or it does not look like a radio date (1920 to 1989).
+     */
+    fun itemDate(root: JSONObject): String {
+        val raw = text(root.optJSONObject("metadata") ?: return "", "date")
+        if (raw.isEmpty()) return ""
+        val full = dateFrom(raw)
+        if (full.isNotEmpty()) return full
+        Regex("^(19[2-8]\\d)-(\\d{2})(?!\\d)").find(raw)?.let { if (it.groupValues[2].toInt() in 1..12) return it.groupValues[1] + "." + it.groupValues[2] }
+        Regex("^(19[2-8]\\d)(?!\\d)").find(raw)?.let { return it.groupValues[1] }
+        return ""
+    }
+
+    /** The Archive's own small picture of an item (a cover when it has one, otherwise a generated tile). */
+    fun thumbUrl(identifier: String): String = "https://archive.org/services/img/" + URLEncoder.encode(identifier, "UTF-8").replace("+", "%20")
 
     /** Reads an item's file list and returns its playable episodes (MP3 files of two minutes or more). */
     fun parseItem(json: String, identifier: String, series: String, itemTitle: String): List<Episode> {
@@ -170,6 +199,8 @@ object ArchiveParse {
         val art = images.sortedBy { if (Regex("cover|front|folder|art|poster", RegexOption.IGNORE_CASE).containsMatchIn(it)) 0 else 1 }
             .firstOrNull()?.let { "https://archive.org/download/$identifier/" + enc(it) }.orEmpty()
         val one = mp3.size == 1
+        // Only a one-episode item can use the item's own date for its episode; a run of episodes would all get the same date.
+        val itemDay = if (one) itemDate(root) else ""
         return mp3.values.sortedBy { it.optString("name", "").lowercase() }.map { f ->
             val name = f.optString("name", "")
             val stem = name.substringAfterLast('/').substringBeforeLast('.')
@@ -184,7 +215,7 @@ object ArchiveParse {
                 id = -1 - (url.hashCode() and 0x3fffffff),
                 title = title,
                 series = series,
-                date = dateFrom("$stem $title"),
+                date = dateFrom("$name $title").ifEmpty { itemDay },
                 duration = secs(f.optString("length", "")).let { "%d:%02d:%02d".format(it / 3600, it % 3600 / 60, it % 60) },
                 url = url,
                 art = art

@@ -244,6 +244,15 @@ object PodcastCore {
         else -> FeedVerdict.UNSURE
     }
 
+    const val AUTO_RETRY_EVERY_MS = 7L * 24 * 3600 * 1000
+
+    /** The feed addresses marked as failed, from the saved keys ("failed:" + address). */
+    fun failedUrls(prefKeys: Collection<String>): List<String> =
+        prefKeys.filter { it.startsWith("failed:") }.map { it.removePrefix("failed:") }.filter { it.isNotBlank() }.sorted()
+
+    /** True when the quiet weekly retry of failed feeds is due (never run, a week ago, or the clock went back). */
+    fun autoRetryDue(lastMs: Long, nowMs: Long): Boolean = lastMs <= 0 || nowMs < lastMs || nowMs - lastMs >= AUTO_RETRY_EVERY_MS
+
     fun isHidden(failedAtMs: Long, nowMs: Long): Boolean = failedAtMs > 0 && nowMs - failedAtMs < FAIL_HIDE_MS
 
     /** Podcasts whose name or description contains every word of [query]; the whole list for a blank query. */

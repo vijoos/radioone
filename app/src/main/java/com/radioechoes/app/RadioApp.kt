@@ -13,6 +13,7 @@ class RadioApp : Application() {
         super.onCreate()
         Store.init(this)
         Podcasts.init(this)
+        RecSchedules.init(this)
         BwArt.init(this)
         Site.init(this)
         LiveStations.load(this)

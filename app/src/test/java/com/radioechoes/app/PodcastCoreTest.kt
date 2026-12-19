@@ -190,4 +190,21 @@ class PodcastCoreTest {
     }
 
     private fun PodCoreSearch(l: List<PodcastInfo>, q: String) = PodcastCore.search(l, q)
+
+    @Test
+    fun failedUrls_areReadFromTheSavedKeys_andOnlyThose() {
+        val keys = listOf("failed:http://b/feed", "name:http://b/feed", "seen:http://a/x", "failed:http://a/feed", "failed:", "autoRetryAt")
+        assertEquals(listOf("http://a/feed", "http://b/feed"), PodcastCore.failedUrls(keys))
+        assertEquals(0, PodcastCore.failedUrls(emptyList()).size)
+    }
+
+    @Test
+    fun autoRetry_isDueWhenNeverRun_aWeekLater_orWhenTheClockWentBack() {
+        val now = 1_800_000_000_000L
+        assertTrue(PodcastCore.autoRetryDue(0L, now))
+        assertFalse(PodcastCore.autoRetryDue(now - 1000, now))
+        assertFalse(PodcastCore.autoRetryDue(now - PodcastCore.AUTO_RETRY_EVERY_MS + 1, now))
+        assertTrue(PodcastCore.autoRetryDue(now - PodcastCore.AUTO_RETRY_EVERY_MS, now))
+        assertTrue(PodcastCore.autoRetryDue(now + 5000, now))
+    }
 }

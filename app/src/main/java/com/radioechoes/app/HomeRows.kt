@@ -198,14 +198,60 @@ fun HomeOtrcatRow() {
     }
 }
 
-/** Row 4, "Listen to Classic Shows": one show from each of six genres; a tap opens the show. Worked out once a week and kept. */
+/** The week's candidate classic shows, shared by the classics row (which loads them) and the show of the day card. */
+object ClassicsPoolState {
+    var pool by mutableStateOf<List<ClassicPick>>(emptyList())
+}
+
+/** A card under the buttons: one show picked for today. Nothing is drawn until the candidate shows are known. */
+@Composable
+fun HomeShowOfDay() {
+    val seed = LocalDate.now().toEpochDay()
+    val pool = ClassicsPoolState.pool
+    val pick = remember(pool, seed) {
+        ClassicsCore.showOfTheDay(pool, ClassicsCore.pickDaily(pool, seed), seed)
+    } ?: return
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable { Nav.push(Screen.SeriesEps(pick.name)) }
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                "Show of the day · " + ClassicsCore.label(pick.genre),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.secondary
+            )
+            Text(
+                pick.name,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Icon(Icons.Filled.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/**
+ * Row 4, "Listen to Classic Shows": one show from each of six genres, a different one each day; a tap opens the show.
+ * The candidate shows are worked out once a week and kept; the day's six are chosen from them on the phone.
+ */
 @Composable
 fun HomeClassicsRow() {
     val ctx = LocalContext.current.applicationContext
     val prefs = remember { ctx.getSharedPreferences("home", Context.MODE_PRIVATE) }
-    var saved by remember { mutableStateOf(ClassicsCache.decode(prefs.getString("classics", "").orEmpty())) }
+    var saved by remember { mutableStateOf(ClassicsCache.decode(prefs.getString("classicsPool", "").orEmpty())) }
     val have = saved
     val stale = have == null || ClassicsCache.isStale(have.first, System.currentTimeMillis())
+    LaunchedEffect(have) { ClassicsPoolState.pool = have?.second.orEmpty() }
     LaunchedEffect(stale) {
         if (!stale) return@LaunchedEffect
         delay(3000) // let the page appear first; this reads the whole show directory
@@ -217,17 +263,18 @@ fun HomeClassicsRow() {
             null
         }
         if (dir != null) {
-            val picks = ClassicsCore.pickByGenre(dir.map { ClassicInfo(it.name, it.genres.map { g -> Art.key(g) }.distinct(), it.count) })
-            if (picks.isNotEmpty()) {
+            val pool = ClassicsCore.candidatePool(dir.map { ClassicInfo(it.name, it.genres.map { g -> Art.key(g) }.distinct(), it.count) })
+            if (pool.isNotEmpty()) {
                 val now = System.currentTimeMillis()
-                prefs.edit().putString("classics", ClassicsCache.encode(picks, now)).apply()
-                saved = now to picks
+                prefs.edit().putString("classicsPool", ClassicsCache.encode(pool, now)).apply()
+                saved = now to pool
             }
         }
     }
     SectionTitle("Listen to Classic Shows")
-    val picks = saved?.second
-    if (picks == null) {
+    val seed = LocalDate.now().toEpochDay()
+    val picks = remember(saved, seed) { saved?.second?.let { ClassicsCore.pickDaily(it, seed) } }
+    if (picks == null || picks.isEmpty()) {
         RowNote("Looking for the shows…")
     } else {
         CoverRow {

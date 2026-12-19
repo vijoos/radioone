@@ -92,4 +92,47 @@ class ArchiveParseTest {
         assertEquals("My Item Title", one[0].title)
         assertTrue(one[0].url.endsWith("/a%20b.mp3"))
     }
+
+    @Test
+    fun dateFrom_readsMonthNames() {
+        assertEquals("1947.03.02", ArchiveParse.dateFrom("Suspense March 2, 1947 Cabin B-13"))
+        assertEquals("1947.03.02", ArchiveParse.dateFrom("Dragnet 2nd Mar 1947"))
+        assertEquals("1949.12.25", ArchiveParse.dateFrom("Lux Radio Theatre Dec-25-1949"))
+        assertEquals("", ArchiveParse.dateFrom("Marching 1947 band"))
+        assertEquals("", ArchiveParse.dateFrom("Dec 45 1949"))
+    }
+
+    @Test
+    fun itemDate_usesTheArchivesDate_notTheUploadDate() {
+        fun root(meta: String) = org.json.JSONObject("{\"metadata\":{$meta}}")
+        assertEquals("1948.03.02", ArchiveParse.itemDate(root("\"date\":\"1948-03-02\"")))
+        assertEquals("1948.03.02", ArchiveParse.itemDate(root("\"date\":\"1948-03-02T00:00:00Z\"")))
+        assertEquals("1948.03", ArchiveParse.itemDate(root("\"date\":\"1948-03\"")))
+        assertEquals("1948", ArchiveParse.itemDate(root("\"date\":\"1948\"")))
+        assertEquals("", ArchiveParse.itemDate(root("\"publicdate\":\"2012-05-06 10:11:12\"")))
+        assertEquals("", ArchiveParse.itemDate(root("\"date\":\"2011\"")))
+        assertEquals("", ArchiveParse.itemDate(org.json.JSONObject("{}")))
+    }
+
+    @Test
+    fun parseItem_aOneEpisodeItemTakesTheItemDate_butARunOfEpisodesDoesNot() {
+        val one = ArchiveParse.parseItem(
+            """{"metadata":{"date":"1948-03-02"},"files":[{"name":"abc123.mp3","source":"original","length":"1800"}]}""", "x", "S", "My Item"
+        )
+        assertEquals("1948.03.02", one[0].date)
+        val run = ArchiveParse.parseItem(
+            """{"metadata":{"date":"1948"},"files":[{"name":"a1.mp3","source":"original","length":"1800"},{"name":"a2.mp3","source":"original","length":"1800"}]}""", "x", "S", "My Item"
+        )
+        assertEquals(listOf("", ""), run.map { it.date })
+        val named = ArchiveParse.parseItem(
+            """{"metadata":{"date":"1999"},"files":[{"name":"Suspense_1949-08-04_Ep1.mp3","source":"original","length":"1800"}]}""", "x", "S", "My Item"
+        )
+        assertEquals("1949.08.04", named[0].date)
+    }
+
+    @Test
+    fun thumbUrl_isTheArchivesPictureAddress() {
+        assertEquals("https://archive.org/services/img/OTRR_Boston", ArchiveParse.thumbUrl("OTRR_Boston"))
+        assertEquals("https://archive.org/services/img/a%20b", ArchiveParse.thumbUrl("a b"))
+    }
 }

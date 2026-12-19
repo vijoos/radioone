@@ -144,3 +144,16 @@ ten seconds and hops to the next until you tap Stop or a station.
   full-colour covers. The "Black and white covers" switch is gone.
 - Radio page: Live, Auto (was My channels) and Podcasts. Auto uses the same font as the rest of the app.
 
+## Version 3.2
+- Classic Shows on Home: each genre has a shortlist and shows one show a day (the same all day, another tomorrow). The
+  week's candidate shows are kept and the day's six are picked on the phone, so opening the app stays quick.
+- Show of the day: a card under the Surprise me button with one more show, never one already in the Classic Shows row.
+- Settings > Played episodes > Hide them: finished episodes are left out of show and podcast lists (History and Favourites keep them).
+- Podcasts: "Try the failed feeds again now" and "Remove the failed feeds from the list" (Restore brings them back). Once a
+  week, when the app opens on Wi-Fi, feeds marked as failed get another chance by themselves; nothing is removed automatically.
+- Internet Archive: results show the item's own picture. Episode dates are also read from month-name dates in file names and,
+  for one-episode items, from the date the Archive gives for the item.
+- Scheduled recording: Library > Recordings > + Schedule. Pick a live station, a start time, a length (15 min to 2 hours) and
+  the days (none = once). It starts by itself and stops after the length. It uses an alarm-clock alarm, so the phone may show
+  a small alarm icon in the status bar.
+- Settings > Storage also shows how much space recordings use.

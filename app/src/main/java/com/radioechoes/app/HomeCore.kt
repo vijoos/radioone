@@ -13,16 +13,17 @@ class GenrePlan(val genre: String, val preferred: List<String>)
 
 object ClassicsCore {
     /**
-     * The six genres on Home, in order, each with the show to use if the site has it. Change these to change the row.
+     * The six genres on Home, in order, each with its shortlist of shows (the first one is the favourite). Each day one show
+     * of the shortlist is shown for each genre. Change these to change the row.
      * Genre names are the app's own (Comedy, Detective, Western, SciFi, Thriller, Drama, Mystery, Adventure ...).
      */
     val PLAN = listOf(
-        GenrePlan("Comedy", listOf("Jack Benny", "Fibber McGee and Molly")),
-        GenrePlan("Detective", listOf("Dragnet")),
-        GenrePlan("Western", listOf("Gunsmoke")),
-        GenrePlan("SciFi", listOf("X Minus One")),
-        GenrePlan("Thriller", listOf("Suspense")),
-        GenrePlan("Drama", listOf("Lux Radio Theatre"))
+        GenrePlan("Comedy", listOf("Jack Benny", "Fibber McGee and Molly", "Burns and Allen", "Fred Allen")),
+        GenrePlan("Detective", listOf("Dragnet", "Sam Spade", "Philip Marlowe", "Yours Truly Johnny Dollar", "Nero Wolfe", "Richard Diamond")),
+        GenrePlan("Western", listOf("Gunsmoke", "Have Gun Will Travel", "The Six Shooter", "Tales of the Texas Rangers", "Frontier Gentleman")),
+        GenrePlan("SciFi", listOf("X Minus One", "Dimension X", "2000 Plus", "Escape")),
+        GenrePlan("Thriller", listOf("Suspense", "The Whistler", "Lights Out", "Inner Sanctum", "Quiet Please")),
+        GenrePlan("Drama", listOf("Lux Radio Theatre", "Cavalcade of America", "Screen Guild Theater"))
     )
 
     fun label(genre: String): String = if (genre == "SciFi") "Sci-Fi" else genre
@@ -73,6 +74,90 @@ object ClassicsCore {
             }
         }
         return out
+    }
+
+    /** The show of [shortlist] that the site lists under [genre]: same name first, then the shortest name containing it as words. */
+    private fun resolve(cands: List<ClassicInfo>, shortlist: String): ClassicInfo? {
+        val nw = norm(shortlist)
+        if (nw.isEmpty()) return null
+        return cands.firstOrNull { norm(it.name) == nw }
+            ?: cands.filter { (" " + norm(it.name) + " ").contains(" $nw ") }.minByOrNull { it.name.length }
+    }
+
+    /**
+     * Every show that may appear on Home: for each genre of [plan], all the shows of its shortlist that the site has (or,
+     * when it has none of them, the genre's biggest show), then a few big shows of other genres that only fill a gap when a
+     * genre has nothing at all. Worked out from the whole show directory, so it is kept for a week; [pickDaily] chooses from it.
+     */
+    fun candidatePool(all: List<ClassicInfo>, plan: List<GenrePlan> = PLAN): List<ClassicPick> {
+        val out = ArrayList<ClassicPick>()
+        val names = HashSet<String>()
+        val planGenres = plan.map { it.genre }.toSet()
+        for (p in plan) {
+            val cands = all.filter { p.genre in it.genres }
+            val found = p.preferred.mapNotNull { resolve(cands, it) }.distinctBy { it.name }.filter { it.name !in names }
+            if (found.isNotEmpty()) {
+                found.forEach { out.add(ClassicPick(it.name, p.genre)); names.add(it.name) }
+            } else {
+                val big = cands.filter { it.name !in names }
+                    .sortedWith(compareBy<ClassicInfo> { c -> c.genres.count { it in planGenres } }.thenByDescending { it.count })
+                    .firstOrNull()
+                if (big != null) { out.add(ClassicPick(big.name, p.genre)); names.add(big.name) }
+            }
+        }
+        var fill = 0
+        for (s in all.sortedByDescending { it.count }) {
+            if (fill >= 6) break
+            val g = s.genres.firstOrNull { it !in planGenres } ?: continue
+            if (s.name in names) continue
+            out.add(ClassicPick(s.name, g)); names.add(s.name); fill++
+        }
+        return out
+    }
+
+    /**
+     * "Show of the day": one more show of the pool for [seed], preferring one that is not among [today]'s six, so that the
+     * card and the row never show the same thing. Null when the pool has no show of the plan's genres.
+     */
+    fun showOfTheDay(pool: List<ClassicPick>, today: List<ClassicPick>, seed: Long, plan: List<GenrePlan> = PLAN): ClassicPick? {
+        val planGenres = plan.map { it.genre }.toSet()
+        val own = pool.filter { it.genre in planGenres }
+        val fresh = own.filter { c -> today.none { it.name == c.name } }
+        val from = if (fresh.isNotEmpty()) fresh else own
+        if (from.isEmpty()) return null
+        return from[java.util.Random(seed * 17L + 7L).nextInt(from.size)]
+    }
+
+    /**
+     * The six shows for one day: for each genre of [plan] one show of the pool, chosen by [seed] (the same all day, another
+     * one the next day), never the same show twice. A genre with no show is skipped and the gap is filled from the pool's
+     * other-genre shows. The favourite (first of the shortlist) is not treated differently: every show of the shortlist can come up.
+     */
+    fun pickDaily(pool: List<ClassicPick>, seed: Long, plan: List<GenrePlan> = PLAN, count: Int = 6): List<ClassicPick> {
+        val out = ArrayList<ClassicPick>()
+        val planGenres = plan.map { it.genre }.toSet()
+        for (p in plan) {
+            if (out.size >= count) break
+            val cands = pool.filter { it.genre == p.genre && out.none { o -> o.name == it.name } }
+            if (cands.isEmpty()) continue
+            out.add(cands[java.util.Random(seed * 31L + p.genre.hashCode()).nextInt(cands.size)])
+        }
+        if (out.size < count) {
+            for (c in pool.filter { it.genre !in planGenres }) {
+                if (out.size >= count) break
+                if (out.none { it.name == c.name }) out.add(c)
+            }
+        }
+        return out
+    }
+}
+
+object PlayedCore {
+    /** The episodes to list when "hide played" is on: those not marked played, plus the one playing now. */
+    fun visible(eps: List<Episode>, playedIds: Collection<Int>, currentId: Int?): List<Episode> {
+        if (playedIds.isEmpty()) return eps
+        val played = playedIds.toHashSet()
+        return eps.filter { it.id !in played || it.id == currentId }
     }
 }
 

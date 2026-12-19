@@ -127,7 +127,8 @@ fun PodcastsPanel() {
             val base = if (ui.filter == 1) all.filter { Store.isFollowing(it.url) } else all
             val visible = if (ui.showHidden || ui.filter == 1) base else base.filter { !Podcasts.isHidden(it.url) || Store.isFollowing(it.url) }
             val shown = remember(visible, ui.q) { PodcastCore.search(visible, ui.q) }
-            val hidden = if (ui.filter == 0 && !ui.showHidden) Podcasts.hiddenCount() else 0
+            val hiddenNow = if (ui.filter == 0) Podcasts.hiddenCount() else 0
+            val hidden = if (ui.filter == 0 && !ui.showHidden) hiddenNow else 0
             LazyColumn(Modifier.fillMaxSize(), state = listState) {
                 if (ui.filter == 0 && check == null) {
                     item(key = "tools") {
@@ -157,6 +158,18 @@ fun PodcastsPanel() {
                         }
                     }
                 }
+                if (hiddenNow > 0 && check == null) {
+                    item(key = "retry") {
+                        Column {
+                            TextButton(onClick = { Podcasts.startRetry(scope) }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                Text("Try the $hiddenNow failed feeds again now")
+                            }
+                            TextButton(onClick = { Podcasts.removeFailed() }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                Text("Remove the failed feeds from the list")
+                            }
+                        }
+                    }
+                }
                 if (removedCount > 0 && ui.filter == 0) {
                     item(key = "restore") {
                         TextButton(onClick = { Store.restoreRemovedFeeds() }, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -174,14 +187,19 @@ fun PodcastsPanel() {
 private fun CheckBar(c: Podcasts.CheckProgress) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         if (!c.finished) {
-            Text("Checking podcasts… ${c.done} of ${c.total}. Removed so far: ${c.removed}", style = MaterialTheme.typography.bodySmall)
+            Text(
+                if (c.retry) "Trying again… ${c.done} of ${c.total}. Working again so far: ${c.fixed}"
+                else "Checking podcasts… ${c.done} of ${c.total}. Removed so far: ${c.removed}",
+                style = MaterialTheme.typography.bodySmall
+            )
             LinearProgressIndicator(
                 progress = { if (c.total == 0) 0f else c.done.toFloat() / c.total },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
             )
             TextButton(onClick = { Podcasts.stopCheck() }) { Text("Stop") }
         } else {
-            val text = if (c.note.isNotEmpty() && c.removed == 0) c.note
+            val text = if (c.retry && c.note.isEmpty()) "Tried again: ${c.fixed} of ${c.total} work again. The rest stay hidden for another week."
+            else if (c.note.isNotEmpty() && c.removed == 0) c.note
             else "Check finished. Removed ${c.removed} podcasts that did not work." + (if (c.unsure > 0) " ${c.unsure} could not be checked and were kept." else "")
             Text(text, style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { Podcasts.dismissCheck() }) { Text("OK") }
@@ -333,7 +351,8 @@ fun PodcastScreen(url: String) {
 
 @Composable
 private fun FeedBody(url: String, feed: PodFeed, onRemove: () -> Unit) {
-    val eps = remember(feed) { feed.episodes.map { PodcastCore.toEpisode(feed, it) } }
+    val allEps = remember(feed) { feed.episodes.map { PodcastCore.toEpisode(feed, it) } }
+    val eps = if (Store.hidePlayed) PlayedCore.visible(allEps, Store.played.keys, Playback.current?.id) else allEps
     LaunchedEffect(feed) { Podcasts.opened(url, feed) }
     LazyColumn(Modifier.fillMaxSize(), state = rememberKeptListState("podshow:$url")) {
         item(key = "head") {
@@ -363,12 +382,22 @@ private fun FeedBody(url: String, feed: PodFeed, onRemove: () -> Unit) {
                 }
             }
         }
-        if (eps.isEmpty()) {
+        if (allEps.isEmpty()) {
             item(key = "none") {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("This feed has no episodes.", textAlign = TextAlign.Center)
                     OutlinedButton(onClick = onRemove, modifier = Modifier.padding(top = 10.dp)) { Text("Remove this podcast") }
                 }
+            }
+        }
+        if (allEps.size > eps.size) {
+            item(key = "hidden-note") {
+                Text(
+                    "${allEps.size - eps.size} played episodes are hidden (Settings > Played episodes).",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
         itemsIndexed(eps, key = { i, _ -> "pe$i" }) { i, e -> EpisodeRow(e, eps, i) }

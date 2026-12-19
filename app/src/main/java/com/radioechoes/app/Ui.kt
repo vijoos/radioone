@@ -908,10 +908,11 @@ fun PageScreen(
 @Composable
 fun PageBody(page: Page, showFilter: Boolean, scrollKey: String = "") {
     var q by rememberSaveable { mutableStateOf("") }
-    val eps = remember(page, q) {
+    val allEps = remember(page, q) {
         if (q.isBlank()) page.episodes
         else page.episodes.filter { it.title.contains(q, true) || it.series.contains(q, true) }
     }
+    val eps = if (Store.hidePlayed) PlayedCore.visible(allEps, Store.played.keys, Playback.current?.id) else allEps
     val ser = remember(page, q) {
         if (q.isBlank()) page.series else page.series.filter { it.name.contains(q, true) }
     }
@@ -956,6 +957,16 @@ fun PageBody(page: Page, showFilter: Boolean, scrollKey: String = "") {
             }
         }
         itemsIndexed(ser, key = { _, s -> "s:" + s.name }) { _, s -> SeriesRow(s) }
+        if (allEps.size > eps.size) {
+            item(key = "hidden-note") {
+                Text(
+                    "${allEps.size - eps.size} played episodes are hidden (Settings > Played episodes).",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         itemsIndexed(eps, key = { _, e -> e.id }) { i, e -> EpisodeRow(e, eps, i, showSeries = e.series.isNotBlank()) }
     }
 }
@@ -1334,7 +1345,23 @@ fun SettingsScreen() {
             listOf("Normal", "Large", "Extra large"),
             when { Store.textScale >= 1.25f -> 2; Store.textScale >= 1.1f -> 1; else -> 0 }
         ) { i -> Store.changeTextScale(listOf(1f, 1.15f, 1.3f)[i]) }
+        SectionTitle("Played episodes")
+        ChoiceRow(listOf("Show them", "Hide them"), if (Store.hidePlayed) 1 else 0) { i -> Store.changeHidePlayed(i == 1) }
+        Text(
+            "Hidden episodes are left out of show and podcast lists. They stay in History and Favourites.",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         SectionTitle("Storage")
+        val recCtx = LocalContext.current.applicationContext
+        val recBytes = remember(Recorder.version) { Recorder.list(recCtx).sumOf { it.length() } }
+        Text(
+            "Recordings use ${fmtBytes(recBytes)}. Manage them in Library > Recordings.",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Text(
             "Downloads use ${fmtBytes(bytes)} on this phone. Manage them in Library > Downloads.",
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),

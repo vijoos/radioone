@@ -23,6 +23,14 @@ import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -144,6 +152,7 @@ fun RecordingsTab() {
     }
 
     LazyColumn(Modifier.fillMaxSize()) {
+        item(key = "scheduled") { ScheduledSection() }
         if (Recorder.active) {
             item(key = "now") {
                 Text(
@@ -204,4 +213,128 @@ fun RecordingsTab() {
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
         }
     }
+}
+
+/** The list of scheduled recordings at the top of Library > Recordings, with the button to add one. */
+@Composable
+private fun ScheduledSection() {
+    var adding by remember { mutableStateOf(false) }
+    if (adding) ScheduleDialog { adding = false }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Scheduled recordings", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { adding = true }) { Text("+ Schedule") }
+        }
+        val items = RecSchedules.list.toList()
+        if (items.isEmpty()) {
+            Text(
+                "Nothing scheduled. Tap + Schedule to record a live station at a set time.",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        items.forEach { s -> ScheduleRow(s) }
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun ScheduleRow(s: RecSchedule) {
+    val next = remember(s.enabled, s.onceAtMs, s.days, s.hour, s.minute) {
+        ScheduleCore.nextStart(s, System.currentTimeMillis())?.let {
+            "Next: " + DateTimeFormatter.ofPattern("EEE d MMM HH:mm").format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
+        } ?: (if (s.enabled) "Finished" else "Off")
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(s.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+            Text(
+                ScheduleCore.describe(s) + "  ·  " + next,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        TextButton(onClick = { RecSchedules.setEnabled(s.id, !s.enabled) }) { Text(if (s.enabled) "On" else "Off") }
+        IconButton(onClick = { RecSchedules.remove(s.id) }) { Icon(Icons.Filled.Delete, "Delete schedule") }
+    }
+}
+
+/** Choose a station, a start time, a length and the days, then Save. */
+@Composable
+private fun ScheduleDialog(onClose: () -> Unit) {
+    val ctx = LocalContext.current.applicationContext
+    var station by remember { mutableStateOf<LiveStation?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    var hour by remember { mutableStateOf(20) }
+    var minute by remember { mutableStateOf(0) }
+    var lenIndex by remember { mutableStateOf(1) }
+    var days by remember { mutableStateOf(0) }
+    val lengths = listOf(15, 30, 60, 120)
+    val stations = remember(LiveStations.all) {
+        LiveStations.all.filter { !it.standby && !it.url.lowercase().contains(".m3u8") }.sortedBy { it.title.lowercase() }
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Schedule a recording") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedButton(onClick = { menu = true }) { Text(station?.title ?: "Choose a station") }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    stations.forEach { st ->
+                        DropdownMenuItem(text = { Text(st.title) }, onClick = { station = st; menu = false })
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                    Text("Start at ")
+                    TextButton(onClick = { hour = (hour + 23) % 24 }) { Text("−") }
+                    Text("%02d".format(hour), fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { hour = (hour + 1) % 24 }) { Text("+") }
+                    Text(":")
+                    TextButton(onClick = { minute = (minute + 55) % 60 }) { Text("−") }
+                    Text("%02d".format(minute), fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { minute = (minute + 5) % 60 }) { Text("+") }
+                }
+                Text("Record for", modifier = Modifier.padding(top = 4.dp))
+                ChoiceRow(listOf("15 min", "30 min", "1 hour", "2 hours"), lenIndex) { lenIndex = it }
+                Text("Repeat on", modifier = Modifier.padding(top = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    for (d in 0..3) PillButton(ScheduleCore.DAY_NAMES[d], (days and (1 shl d)) != 0) { days = days xor (1 shl d) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+                    for (d in 4..6) PillButton(ScheduleCore.DAY_NAMES[d], (days and (1 shl d)) != 0) { days = days xor (1 shl d) }
+                }
+                Text(
+                    "No day chosen means once, the next time that clock time comes round.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = station != null,
+                onClick = {
+                    val st = station ?: return@TextButton
+                    val now = System.currentTimeMillis()
+                    val s = RecSchedule(
+                        ScheduleCore.nextId(RecSchedules.list), st.title, st.url, hour, minute, lengths[lenIndex], days,
+                        if (days == 0) ScheduleCore.onceAt(hour, minute, now) else 0L, true
+                    )
+                    if (!RecSchedules.add(s)) {
+                        Toast.makeText(ctx, "You can schedule up to ${ScheduleCore.MAX_SCHEDULES} recordings. Delete one first.", Toast.LENGTH_LONG).show()
+                    }
+                    onClose()
+                }
+            ) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } }
+    )
 }
