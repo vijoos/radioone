@@ -917,7 +917,7 @@ fun PageBody(page: Page, showFilter: Boolean, scrollKey: String = "", orderSwitc
         if (q.isBlank()) page.episodes
         else page.episodes.filter { it.title.contains(q, true) || it.series.contains(q, true) }
     }
-    val ordered = if (orderSwitch && Store.oldestFirst) EpisodeOrder.oldestFirst(allEps) else allEps
+    val ordered = if (orderSwitch) EpisodeOrder.apply(allEps, Store.orderMode) else allEps
     val eps = if (Store.hidePlayed) PlayedCore.visible(ordered, Store.played.keys, Playback.current?.id) else ordered
     val ser = remember(page, q) {
         if (q.isBlank()) page.series else page.series.filter { it.name.contains(q, true) }
@@ -947,12 +947,7 @@ fun PageBody(page: Page, showFilter: Boolean, scrollKey: String = "", orderSwitc
             }
         }
         if (orderSwitch && allEps.size > 1) {
-            item(key = "order") {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("Site order", !Store.oldestFirst) { Store.changeOldestFirst(false) }
-                    PillButton("Oldest first", Store.oldestFirst) { Store.changeOldestFirst(true) }
-                }
-            }
+            item(key = "order") { OrderSwitch() }
         }
         if (eps.isNotEmpty()) {
             item(key = "playall") {
@@ -1658,8 +1653,6 @@ fun PlayerScreen() {
                         )
                     }
                     RecordPill(ep)
-                    Spacer(Modifier.width(6.dp))
-                    SchedulePill(ep)
                 }
                 if (!ep.isLive) IconButton(onClick = { Playback.seekTo(0) }) {
                     Icon(Icons.Filled.Replay, "Restart", tint = MaterialTheme.colorScheme.primary)
@@ -1669,7 +1662,11 @@ fun PlayerScreen() {
                 }
             }
 
-            if (ep.isLive) Spacer(Modifier.padding(12.dp)) else Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            if (ep.isLive) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), horizontalArrangement = Arrangement.Center) {
+                    SchedulePill(ep)
+                }
+            } else Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { Store.toggleFavorite(ep) }) {
                     Icon(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite", tint = MaterialTheme.colorScheme.primary)
                 }
@@ -1714,3 +1711,14 @@ fun SourceCredit(color: Color = MaterialTheme.colorScheme.onSurfaceVariant, modi
         modifier = modifier.clickable { uri.openUri(credit.url) }.padding(vertical = 4.dp)
     )
 }
+
+/** "As listed / Oldest first / Newest first": the choice is kept for every show, podcast and Archive item. */
+@Composable
+fun OrderSwitch() {
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PillButton("As listed", Store.orderMode == 0) { Store.changeOrderMode(0) }
+        PillButton("Oldest first", Store.orderMode == 1) { Store.changeOrderMode(1) }
+        PillButton("Newest first", Store.orderMode == 2) { Store.changeOrderMode(2) }
+    }
+}
+

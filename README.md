@@ -200,3 +200,10 @@ ten seconds and hops to the next until you tap Stop or a station.
 - Search: the Internet Archive first, RadioEchoes as the fallback.
 - Radio page: "N live stations, N on standby" and "Scan the dial" are removed.
 - Home: the Continue pill next to Surprise me is removed (Recently played covers it).
+
+## Version 3.7
+- The Schedule recording button in the live play window is now on its own row below Sleep, the star and Record (it was squeezed
+  to a thin line at the edge). It, and the one on the Radio page, now read "Schedule recording".
+- Episode order: "As listed / Oldest first / Newest first" now appears on RadioEchoes show pages, Internet Archive items and
+  podcast pages, and one choice is kept for all of them. Episodes without a date stay at the end. Play all and auto-play follow
+  the order shown.

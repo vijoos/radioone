@@ -276,4 +276,14 @@ class HomeCoreTest {
         assertEquals(3, CreditCore.ALL.size)
         for (c in CreditCore.ALL) assertTrue(c.url.startsWith("https://") && c.text.isNotBlank())
     }
+
+    @Test
+    fun newestFirst_andModes() {
+        val eps = listOf(dated(1, "1948.03.02"), dated(2, ""), dated(3, "1937.06.22"), dated(4, "1948.03.02"), dated(5, "1949.01.15"))
+        assertEquals(listOf(5, 1, 4, 3, 2), EpisodeOrder.newestFirst(eps).map { it.id })
+        assertEquals(listOf(3, 1, 4, 5, 2), EpisodeOrder.apply(eps, 1).map { it.id })
+        assertEquals(listOf(5, 1, 4, 3, 2), EpisodeOrder.apply(eps, 2).map { it.id })
+        assertEquals(listOf(1, 2, 3, 4, 5), EpisodeOrder.apply(eps, 0).map { it.id })
+        assertEquals(listOf(1, 2, 3, 4, 5), EpisodeOrder.apply(eps, 7).map { it.id })
+    }
 }

@@ -182,6 +182,17 @@ object EpisodeOrder {
 
     /** Broadcast order: oldest first; episodes without a date stay at the end, and equal dates keep their order. */
     fun oldestFirst(eps: List<Episode>): List<Episode> = eps.sortedBy { key(it.date) }
+
+    /** Newest first; episodes without a date stay at the end, and equal dates keep their order. */
+    fun newestFirst(eps: List<Episode>): List<Episode> =
+        eps.sortedWith(compareBy<Episode> { if (key(it.date) == Int.MAX_VALUE) 1 else 0 }.thenByDescending { key(it.date) })
+
+    /** [mode]: 0 as listed, 1 oldest first, 2 newest first. */
+    fun apply(eps: List<Episode>, mode: Int): List<Episode> = when (mode) {
+        1 -> oldestFirst(eps)
+        2 -> newestFirst(eps)
+        else -> eps
+    }
 }
 
 object PlayedCore {

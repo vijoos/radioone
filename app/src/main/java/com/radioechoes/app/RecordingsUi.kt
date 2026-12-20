@@ -287,7 +287,7 @@ fun SchedulePill(station: Episode?) {
     FilledTonalButton(onClick = { open = true }, shape = RoundedCornerShape(50)) {
         Icon(painterResource(R.drawable.ic_clock), null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text("Schedule")
+        Text("Schedule recording")
     }
 }
 

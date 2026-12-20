@@ -306,7 +306,8 @@ fun PodcastScreen(url: String) {
 @Composable
 private fun FeedBody(url: String, feed: PodFeed, onRemove: () -> Unit) {
     val allEps = remember(feed) { feed.episodes.map { PodcastCore.toEpisode(feed, it) } }
-    val eps = if (Store.hidePlayed) PlayedCore.visible(allEps, Store.played.keys, Playback.current?.id) else allEps
+    val ordered = EpisodeOrder.apply(allEps, Store.orderMode)
+    val eps = if (Store.hidePlayed) PlayedCore.visible(ordered, Store.played.keys, Playback.current?.id) else ordered
     LaunchedEffect(feed) { Podcasts.opened(url, feed) }
     LazyColumn(Modifier.fillMaxSize(), state = rememberKeptListState("podshow:$url")) {
         item(key = "head") {
@@ -343,6 +344,9 @@ private fun FeedBody(url: String, feed: PodFeed, onRemove: () -> Unit) {
                     OutlinedButton(onClick = onRemove, modifier = Modifier.padding(top = 10.dp)) { Text("Remove this podcast") }
                 }
             }
+        }
+        if (allEps.size > 1) {
+            item(key = "order") { OrderSwitch() }
         }
         if (allEps.size > eps.size) {
             item(key = "hidden-note") {

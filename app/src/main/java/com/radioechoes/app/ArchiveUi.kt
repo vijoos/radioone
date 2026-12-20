@@ -186,16 +186,18 @@ fun ArchiveItemScreen(identifier: String, title: String) {
             if (eps.isEmpty()) {
                 Center { Text("No playable audio files were found in this item.", textAlign = TextAlign.Center) }
             } else {
+                val list = EpisodeOrder.apply(eps, Store.orderMode)
                 LazyColumn(Modifier.fillMaxSize()) {
                     if (eps.size > 1) {
+                        item(key = "order") { OrderSwitch() }
                         item(key = "play-all") {
                             Button(
-                                onClick = { Playback.play(eps, 0) },
+                                onClick = { Playback.play(list, 0) },
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                            ) { Text("Play all ${eps.size}") }
+                            ) { Text("Play all ${list.size}") }
                         }
                     }
-                    itemsIndexed(eps, key = { _, e -> e.id }) { i, e -> EpisodeRow(e, eps, i, showSeries = false) }
+                    itemsIndexed(list, key = { _, e -> e.id }) { i, e -> EpisodeRow(e, list, i, showSeries = false) }
                 }
             }
         }
