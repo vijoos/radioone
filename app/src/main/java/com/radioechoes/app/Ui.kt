@@ -1165,22 +1165,22 @@ fun SearchScreen() {
     }
 }
 
-/** One search: RadioEchoes first; when it finds nothing or cannot be reached, the Internet Archive is searched instead. */
+/** One search: the Internet Archive first; when it finds nothing or cannot be reached, RadioEchoes is searched instead. */
 @Composable
 fun SearchEverywhere(q: String) {
-    val site by rememberLoad("search:$q") { Site.loadPage(Site.searchPageUrl(q, 1), null, false) }
-    when (val r = site) {
+    val archive by rememberLoad("search-ia:$q") { ArchiveSite.search(q, 1) }
+    when (val r = archive) {
         is Load.Loading -> Center { Text("Searching…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         is Load.Ok -> {
-            if (r.v.episodes.isNotEmpty() || r.v.series.isNotEmpty()) SearchResults(q, r.v)
-            else ArchiveFallback(q, "RadioEchoes has nothing for “$q”, so this is from the Internet Archive.")
+            if (r.v.items.isNotEmpty()) ArchiveResults(q)
+            else SiteFallback(q, "The Internet Archive has nothing for “$q”, so this is from RadioEchoes.")
         }
-        is Load.Err -> ArchiveFallback(q, "RadioEchoes could not be reached, so this is from the Internet Archive.")
+        is Load.Err -> SiteFallback(q, "The Internet Archive could not be reached, so this is from RadioEchoes.")
     }
 }
 
 @Composable
-private fun ArchiveFallback(q: String, note: String) {
+private fun SiteFallback(q: String, note: String) {
     Column(Modifier.fillMaxSize()) {
         Text(
             note,
@@ -1188,7 +1188,7 @@ private fun ArchiveFallback(q: String, note: String) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Box(Modifier.weight(1f)) { ArchiveResults(q) }
+        Box(Modifier.weight(1f)) { SearchResults(q) }
     }
 }
 
@@ -1658,6 +1658,8 @@ fun PlayerScreen() {
                         )
                     }
                     RecordPill(ep)
+                    Spacer(Modifier.width(6.dp))
+                    SchedulePill(ep)
                 }
                 if (!ep.isLive) IconButton(onClick = { Playback.seekTo(0) }) {
                     Icon(Icons.Filled.Replay, "Restart", tint = MaterialTheme.colorScheme.primary)

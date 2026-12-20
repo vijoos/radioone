@@ -64,6 +64,17 @@ object ScheduleCore {
         return "$days · %02d:%02d · $len".format(s.hour, s.minute)
     }
 
+    /** "Today" or "Tomorrow" when [startMs] falls on that day as seen from [nowMs]; null for any other day. */
+    fun dayWord(startMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): String? {
+        val s = Instant.ofEpochMilli(startMs).atZone(zone).toLocalDate()
+        val n = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        return when (s) {
+            n -> "Today"
+            n.plusDays(1) -> "Tomorrow"
+            else -> null
+        }
+    }
+
     fun clampMinutes(m: Int): Int = m.coerceIn(MIN_MINUTES, MAX_MINUTES)
 
     fun nextId(list: List<RecSchedule>): Int = (list.maxOfOrNull { it.id } ?: 0) + 1

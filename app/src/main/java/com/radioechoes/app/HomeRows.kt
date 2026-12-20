@@ -74,9 +74,6 @@ fun HomeTitle() {
 @Composable
 fun HomeQuickRow(app: Context) {
     val scope = rememberCoroutineScope()
-    val cont = remember(Store.resumeTick, Store.history.size, Store.history.firstOrNull()?.id) {
-        Store.history.filter { Store.position(it.id) > 30_000 }.take(12)
-    }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -86,13 +83,6 @@ fun HomeQuickRow(app: Context) {
             Icon(Icons.Filled.Shuffle, null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text("Surprise me")
-        }
-        if (cont.isNotEmpty()) {
-            FilledTonalButton(onClick = { Playback.play(cont, 0) }, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(cont[0].title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
         }
     }
     Channels.status?.let {

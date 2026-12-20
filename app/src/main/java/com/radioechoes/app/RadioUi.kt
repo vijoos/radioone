@@ -174,46 +174,21 @@ private fun LiveStationsList() {
             item(key = "all") { PillButton("All", tag.isEmpty()) { tag = "" } }
             items(tags, key = { it }) { t -> PillButton(t, tag.equals(t, true)) { tag = if (tag.equals(t, true)) "" else t } }
         }
-        Text(
-            if (shown.size == all.size) "${all.size} live stations, ${all.count { it.standby }} on standby" else "${shown.size} of ${all.size} stations",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-        )
-        ScanBar()
+        if (shown.size != all.size) {
+            Text(
+                "${shown.size} of ${all.size} stations",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) { SchedulePill(null) }
         if (shown.isEmpty()) {
             Center { Text("No station matches.", textAlign = TextAlign.Center) }
         } else {
             LazyColumn(Modifier.fillMaxSize(), state = rememberKeptListState("live-list")) {
                 items(shown, key = { it.id }) { s -> LiveStationRow(s) }
             }
-        }
-    }
-}
-
-/** The "Scan the dial" button above the station list; while scanning it becomes a Stop button. */
-@Composable
-private fun ScanBar() {
-    val scanning = Playback.scanning
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        FilledTonalButton(
-            onClick = { if (scanning) Playback.stopScan() else Playback.startScan() },
-            shape = RoundedCornerShape(50)
-        ) {
-            Icon(if (scanning) Icons.Filled.Pause else Icons.Filled.PlayArrow, null)
-            Spacer(Modifier.width(6.dp))
-            Text(if (scanning) "Stop scanning" else "Scan the dial")
-        }
-        if (scanning) {
-            Spacer(Modifier.width(12.dp))
-            Text(
-                "Tap a station to stay on it",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }

@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.compose.runtime.mutableStateListOf
 import androidx.core.content.ContextCompat
 
@@ -53,14 +54,35 @@ object RecSchedules {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         cancel(s.id)
         val at = ScheduleCore.nextStart(s, after) ?: return
+        val op = alarmPending(ctx, s.id)
         val show = PendingIntent.getActivity(
             ctx, REQ_BASE - 1, Intent(ctx, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        var problem = ""
+        // 1. an alarm-clock alarm (the most dependable)
         try {
-            am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), alarmPending(ctx, s.id))
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(at, show), op)
+            return
         } catch (e: Exception) {
-            Recorder.lastMessage = "The phone would not set the alarm for a scheduled recording."
+            problem = e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
+        }
+        // 2. an exact alarm, when the phone allows it
+        try {
+            val exactOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+            if (exactOk) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, op)
+                return
+            }
+        } catch (e: Exception) {
+            problem += " / " + e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
+        }
+        // 3. an approximate alarm (it may ring a few minutes late)
+        try {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, op)
+            Recorder.lastMessage = "This phone only allows an approximate alarm, so the recording may start a few minutes late."
+        } catch (e: Exception) {
+            Recorder.lastMessage = "The phone would not set the alarm ($problem / ${e.javaClass.simpleName})."
         }
     }
 

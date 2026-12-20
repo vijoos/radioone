@@ -172,7 +172,7 @@ ten seconds and hops to the next until you tap Stop or a station.
 - Show pages have "Site order / Oldest first". Oldest first lists the episodes by broadcast date (undated ones last), and
   Play all and auto-play follow that order. The choice is remembered.
 - Search is on Home (a box under the title) and the Search tab is gone. One search: RadioEchoes first; if it finds nothing or
-  cannot be reached, the Internet Archive is searched instead. The source icon in the player is unchanged.
+  cannot be reached, the Internet Archive is searched instead. (Reversed in 3.6.) The source icon in the player is unchanged.
 - Browse > Genres: smaller covers, three to a row, with the name (and episode count) below each.
 - Podcasts: the list no longer starts empty until you leave and come back. Podcasts marked as failed are removed once, on
   the first start of this version (Restore at the foot of the list brings any back); no automatic checking any more.
@@ -188,3 +188,15 @@ ten seconds and hops to the next until you tap Stop or a station.
   (nothing for live radio).
 - Settings > Credits and support: links for RadioEchoes (radioechoes.com/?page=support), the Internet Archive (archive.org/donate)
   and OTRCAT (otrcat.com).
+
+## Version 3.6
+- Scheduled recording is easier to use. The window has big buttons: the station (already filled in when you start from a live
+  station), the start time (quick "In 15 min / 30 min / 1 hour" buttons, or the phone's own clock), the length, and the days
+  as round buttons (with Once / Every day / Weekdays / Weekends). A summary at the top says exactly when the next recording
+  starts, for example "Tomorrow, 04:10".
+- A Schedule button sits next to Record in the live play window, and on the Radio page where Scan the dial was.
+- The alarm now has fallbacks (alarm clock, exact alarm, approximate alarm) and the exact-alarm permissions are declared; if the
+  phone still refuses, the message says why.
+- Search: the Internet Archive first, RadioEchoes as the fallback.
+- Radio page: "N live stations, N on standby" and "Scan the dial" are removed.
+- Home: the Continue pill next to Surprise me is removed (Recently played covers it).

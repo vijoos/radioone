@@ -78,4 +78,15 @@ class ScheduleCoreTest {
         assertEquals(10, ScheduleCore.nextId(listOf(sched(1), RecSchedule(9, "a", "u", 1, 1, 30, 1, 0, true))))
         assertTrue(ScheduleCore.MAX_SCHEDULES > 0)
     }
+
+    @Test
+    fun dayWord_saysTodayOrTomorrow_orNothing() {
+        val now = ms(2026, 12, 20, 4, 12)
+        assertEquals("Today", ScheduleCore.dayWord(ms(2026, 12, 20, 20, 0), now, z))
+        assertEquals("Tomorrow", ScheduleCore.dayWord(ms(2026, 12, 21, 4, 10), now, z))
+        assertNull(ScheduleCore.dayWord(ms(2026, 12, 23, 4, 10), now, z))
+        // 04:10 typed at 04:12 means tomorrow: the window says so
+        val tomorrow = ScheduleCore.onceAt(4, 10, now, z)
+        assertEquals("Tomorrow", ScheduleCore.dayWord(tomorrow, now, z))
+    }
 }
