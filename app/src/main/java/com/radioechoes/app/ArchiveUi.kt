@@ -69,7 +69,7 @@ fun ArchiveItemRow(item: ArchiveItem) {
         Column(Modifier.weight(1f)) {
             Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
             Text(
-                if (item.downloads > 0) "%,d downloads".format(item.downloads) else "Internet Archive",
+                "Internet Archive",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

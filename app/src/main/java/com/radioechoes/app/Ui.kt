@@ -1534,7 +1534,9 @@ fun PlayerScreen() {
                 if (ep.isLive) Spacer(Modifier.size(48.dp)) else BrowserButton(Site.playUrl(ep.id))
             }
             Spacer(Modifier.weight(1f))
-            EpisodeArt(ep, Modifier.fillMaxWidth(0.62f).aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
+            // The Antioch station also shows its programme under the buttons, so its picture is a little smaller to leave room.
+            val antioch = ep.isLive && AntiochCore.isAntioch(ep.title)
+            EpisodeArt(ep, Modifier.fillMaxWidth(if (antioch) 0.42f else 0.62f).aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
             CommonsCredit(ep, Modifier.fillMaxWidth(0.8f).padding(top = 4.dp))
             Spacer(Modifier.padding(8.dp))
             Text(ep.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
@@ -1663,9 +1665,10 @@ fun PlayerScreen() {
             }
 
             if (ep.isLive) {
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), horizontalArrangement = Arrangement.Center) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = if (antioch) 0.dp else 16.dp), horizontalArrangement = Arrangement.Center) {
                     SchedulePill(ep)
                 }
+                if (antioch) AntiochBlock(count = 3, playable = false, modifier = Modifier.padding(bottom = 8.dp))
             } else Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { Store.toggleFavorite(ep) }) {
                     Icon(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite", tint = MaterialTheme.colorScheme.primary)

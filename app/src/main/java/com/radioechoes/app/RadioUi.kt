@@ -114,7 +114,7 @@ private fun RadioToggle() {
             .padding(4.dp)
     ) {
         PillButton("Live", RadioTab.side == 0, Modifier.weight(1f)) { RadioTab.chooseSide(ctx, 0) }
-        PillButton("Auto", RadioTab.side == 1, Modifier.weight(1f)) { RadioTab.chooseSide(ctx, 1) }
+        PillButton("Mix", RadioTab.side == 1, Modifier.weight(1f)) { RadioTab.chooseSide(ctx, 1) }
         PillButton("Podcasts", RadioTab.side == 2, Modifier.weight(1f)) { RadioTab.chooseSide(ctx, 2) }
     }
 }
@@ -145,11 +145,13 @@ private fun LiveStationsList() {
     val all = LiveStations.all
     var q by rememberKeptString("live-q")
     var tag by rememberKeptString("live-tag")
-    val tags = remember(all) { LiveParse.tagCounts(all).filter { it.second >= 3 }.map { it.first } }
-    val shown = remember(all, q, tag) {
+    val tags = remember(all) { LiveCategories.pills(all) }
+    // A category kept from an older version (a raw genre word) is not one of the pills any more: ignore it.
+    val tagNow = if (tag in tags) tag else ""
+    val shown = remember(all, q, tagNow) {
         val needle = q.trim()
         all.filter { s ->
-            (tag.isEmpty() || s.tags.any { it.equals(tag, true) }) &&
+            (tagNow.isEmpty() || LiveCategories.matches(s, tagNow)) &&
                 (needle.isEmpty() || s.title.contains(needle, true) || s.place.contains(needle, true))
         }
     }
@@ -171,8 +173,8 @@ private fun LiveStationsList() {
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            item(key = "all") { PillButton("All", tag.isEmpty()) { tag = "" } }
-            items(tags, key = { it }) { t -> PillButton(t, tag.equals(t, true)) { tag = if (tag.equals(t, true)) "" else t } }
+            item(key = "all") { PillButton("All", tagNow.isEmpty()) { tag = "" } }
+            items(tags, key = { it }) { t -> PillButton(t, tagNow == t) { tag = if (tagNow == t) "" else t } }
         }
         if (shown.size != all.size) {
             Text(

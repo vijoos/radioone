@@ -207,3 +207,15 @@ ten seconds and hops to the next until you tap Stop or a station.
 - Episode order: "As listed / Oldest first / Newest first" now appears on RadioEchoes show pages, Internet Archive items and
   podcast pages, and one choice is kept for all of them. Episodes without a date stay at the end. Play all and auto-play follow
   the order shown.
+
+## Version 3.8
+- The "Auto" button in the Radio tab is now called "Mix" (the heading inside stays "Channels").
+- Search results from the Internet Archive no longer show the download count; each line just says "Internet Archive".
+- Schedule recording window: the repeat buttons are in two rows (Once, Every day / Weekdays, Weekends), so the words are no longer cut off.
+- Live radio categories: the row of genre buttons at the top is replaced by Music, Drama & Mystery, Comedy, Horror & Thriller, Western,
+  Sci-Fi & Adventure, News & Talk and General OTR (a button shows only when at least two stations fit it; a station can be in more than one).
+  They are worked out from each station's name and tags (see `LiveCategories.kt`).
+- Antioch OTR programme in Indian time: the daily table from radio.macinmind.com (given in US Central time) is converted with the real time zones, so it
+  moves one hour in the US summer. It shows "on now" and the next shows at the bottom of Home (tap to listen) and under the buttons in the live player
+  of the Antioch station. The table is stored in the app (`AntiochCore.kt`); if the station changes its programme, edit `SLOTS` there.
+- A new live station entry, "Antioch OTR (official stream)", plays the address listed on the station's own site. The older "ABN Antioch OTR" entry is kept.

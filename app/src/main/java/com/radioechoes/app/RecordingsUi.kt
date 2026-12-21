@@ -416,6 +416,9 @@ fun ScheduleDialog(preset: Episode?, onClose: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     PillButton("Once", days == 0, Modifier.weight(1f)) { days = 0 }
                     PillButton("Every day", days == 127, Modifier.weight(1f)) { days = 127 }
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     PillButton("Weekdays", days == 31, Modifier.weight(1f)) { days = 31 }
                     PillButton("Weekends", days == 96, Modifier.weight(1f)) { days = 96 }
                 }
