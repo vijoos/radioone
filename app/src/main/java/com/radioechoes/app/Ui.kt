@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -925,6 +926,8 @@ fun PageBody(page: Page, showFilter: Boolean, scrollKey: String = "", orderSwitc
     val ser = remember(page, q) {
         if (q.isBlank()) page.series else page.series.filter { it.name.contains(q, true) }
     }
+    // On a series page: the next episode not yet heard after the furthest one that was heard.
+    val cont: Int? = if (orderSwitch) SeriesCore.continueIndex(ordered.map { it.id }, Store.played.keys) else null
     if (page.episodes.isEmpty() && page.series.isEmpty()) {
         Center {
             Text(
@@ -951,6 +954,18 @@ fun PageBody(page: Page, showFilter: Boolean, scrollKey: String = "", orderSwitc
         }
         if (orderSwitch && allEps.size > 1) {
             item(key = "order") { OrderSwitch() }
+        }
+        if (cont != null) {
+            item(key = "continue") {
+                Button(
+                    onClick = { Playback.play(ordered, cont) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Icon(Icons.Filled.PlayArrow, null)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Continue: " + ordered[cont].title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
         if (eps.isNotEmpty()) {
             item(key = "playall") {
@@ -1408,6 +1423,14 @@ fun SettingsScreen() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Text("Keep recordings", modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp), fontWeight = FontWeight.SemiBold)
+        ChoiceRow(TidyCore.LABELS, RecTidy.index) { i -> RecTidy.choose(recCtx, i) }
+        Text(
+            "Older recordings are removed automatically under this rule. Favourites and recordings in a playlist are never removed.",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Text(
             "Downloads use ${fmtBytes(bytes)} on this phone. Manage them in Library > Downloads.",
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
@@ -1531,7 +1554,13 @@ fun PlayerScreen() {
     if (picker) PlaylistPicker(ep) { picker = false }
 
     Surface(Modifier.fillMaxSize().pointerInput(Unit) {}, color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // The content scrolls when it is taller than the screen; the flexible gaps still spread it out on tall screens (min height).
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        val minH = maxHeight
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = minH).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { Nav.showPlayer = false }) { Icon(Icons.Filled.KeyboardArrowDown, "Minimize") }
                 Text("Now playing", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1702,6 +1731,7 @@ fun PlayerScreen() {
                     )
                 }
             }
+        }
         }
     }
 }

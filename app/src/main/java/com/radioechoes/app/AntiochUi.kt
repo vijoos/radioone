@@ -1,6 +1,7 @@
 package com.radioechoes.app
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -8,7 +9,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -79,6 +85,23 @@ object AntiochData {
     }
 }
 
+/** Schedules a one-time recording of one programme line, with a short message about the result. */
+private fun recordRow(ctx: Context, r: AntiochCore.Row) {
+    val st = LiveStations.all.firstOrNull { AntiochCore.isAntioch(it.title) && !it.standby }
+    if (st == null) {
+        Toast.makeText(ctx, "The Antioch station is not in the station list.", Toast.LENGTH_LONG).show()
+        return
+    }
+    val now = System.currentTimeMillis()
+    val plan = RecordPlan.forRow(r.startMs, r.endMs, now)
+    val problem = RecSchedules.addOnce(r.title, st.url, plan)
+    val msg = problem ?: run {
+        val day = ScheduleCore.dayWord(plan.onceAtMs, now)?.plus(" ") ?: ""
+        "Scheduled: " + r.title + " · " + day + AntiochCore.clock(plan.hour, plan.minute) + " (your phone's time) · " + plan.minutes + " min"
+    }
+    Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+}
+
 /**
  * The Antioch OTR programme in Indian time, one line each: the start time, then "Show - Episode (hourly heading)".
  * The time stays still; the line on the air now scrolls when it is too long, the others stay still and end in "…".
@@ -147,6 +170,14 @@ fun AntiochBlock(count: Int, playable: Boolean, modifier: Modifier = Modifier) {
                     fontWeight = if (r.onNow) FontWeight.SemiBold else FontWeight.Normal,
                     color = if (r.onNow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                 )
+                IconButton(onClick = { recordRow(ctx, r) }, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        Icons.Filled.FiberManualRecord,
+                        contentDescription = "Record this one",
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

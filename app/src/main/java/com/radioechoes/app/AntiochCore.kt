@@ -18,7 +18,7 @@ object AntiochCore {
     data class Slot(val hour: Int, val minute: Int, val name: String)
 
     /** One line to show: when it starts (Indian time), what it is, and whether it is on the air now. */
-    data class Row(val startMs: Long, val endMs: Long, val name: String, val timeText: String, val onNow: Boolean)
+    data class Row(val startMs: Long, val endMs: Long, val name: String, val timeText: String, val onNow: Boolean, val title: String = name)
 
     /** The station's daily table, in order through the day (station time). */
     val SLOTS: List<Slot> = listOf(

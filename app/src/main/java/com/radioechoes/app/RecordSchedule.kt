@@ -99,6 +99,18 @@ object RecSchedules {
         return true
     }
 
+    /**
+     * Adds a one-time recording of a programme line (see [RecordPlan]). Returns null when it was added, or the reason it was not.
+     * When the list is full, one-time recordings that have already happened are dropped to make room.
+     */
+    fun addOnce(title: String, url: String, plan: RecordPlan.Plan): String? {
+        val now = System.currentTimeMillis()
+        if (RecordPlan.alreadyHas(list, title, url, now)) return "That recording is already scheduled."
+        if (list.size >= ScheduleCore.MAX_SCHEDULES) RecordPlan.finishedIds(list, now).forEach { remove(it) }
+        val s = RecSchedule(ScheduleCore.nextId(list), title, url, plan.hour, plan.minute, plan.minutes, 0, plan.onceAtMs, true)
+        return if (add(s)) null else "The list of scheduled recordings is full. Remove one in Library > Recordings."
+    }
+
     fun remove(id: Int) {
         cancel(id)
         list.removeAll { it.id == id }

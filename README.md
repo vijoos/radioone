@@ -231,3 +231,17 @@ ten seconds and hops to the next until you tap Stop or a station.
 - Spreadsheet-style row shading: every second row in the long lists (episodes, series, live stations, search results, podcasts, recordings and schedules,
   the queue, playlists, collections, Recently played and the Antioch rows) has a light grey band. The grey comes from the theme's text colour, so it suits
   every theme (`Stripe.kt`). The rounded cards (On this day, Channels tiles) and the Settings rows are not shaded.
+
+## Version 4.0
+- Now Playing screen: the whole screen scrolls when its content is taller than the phone (the Antioch schedule was cut off at the bottom). On tall
+  screens the spacing looks as before (the gaps use the screen height as a minimum).
+- Record this episode: each line of the Antioch schedule (Home and the live player) has a small record dot. It schedules a one-time recording
+  of that episode through the existing Schedule recording, starting a minute early and stopping a minute late (`RecordPlan.kt`); if the show is
+  already on, it starts within seconds and records the rest. A short message says what was scheduled. The scheduled recordings list holds 12;
+  when it is full, one-time recordings that have already happened are dropped first.
+- Continue series: on a series page a "Continue: <episode>" button plays on from the first unheard episode after the furthest one heard,
+  in the order shown (oldest first or newest first). It appears only when something has been heard and something unheard follows
+  (`SeriesCore.continueIndex`).
+- Keep recordings: Settings > Storage has a rule (Keep all, Newest 10, Newest 25, 30 days), applied at app start, when a recording is saved and when
+  the rule is changed. Favourites, recordings in a playlist, the episode playing and anything saved in the last 15 minutes are never removed
+  (`TidyCore`, `Tidy.kt`). The default is Keep all.

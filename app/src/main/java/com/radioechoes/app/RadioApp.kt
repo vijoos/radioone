@@ -14,6 +14,8 @@ class RadioApp : Application() {
         Store.init(this)
         Podcasts.init(this)
         RecSchedules.init(this)
+        RecTidy.init(this)
+        RecTidy.run(this)
         BwArt.init(this)
         Site.init(this)
         LiveStations.load(this)

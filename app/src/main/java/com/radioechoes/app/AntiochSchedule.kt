@@ -118,7 +118,7 @@ object AntiochSchedule {
             val e = sorted[i]
             val end = if (i + 1 < sorted.size) sorted[i + 1].startMs else e.startMs + 30 * 60 * 1000L
             val name = if (e.category.isEmpty()) e.text else e.text + " (" + e.category + ")"
-            out.add(AntiochCore.Row(e.startMs, end, name, AntiochCore.timeText(e.startMs, nowMs, showZone), onNow = i == first))
+            out.add(AntiochCore.Row(e.startMs, end, name, AntiochCore.timeText(e.startMs, nowMs, showZone), onNow = i == first, title = e.text))
             i++
         }
         return out

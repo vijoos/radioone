@@ -281,6 +281,10 @@ class RecordingService : Service() {
                     else -> note ?: "Nothing was recorded."
                 }
             )
+            if (saved) {
+                val app = applicationContext
+                android.os.Handler(android.os.Looper.getMainLooper()).post { RecTidy.run(app) }
+            }
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
