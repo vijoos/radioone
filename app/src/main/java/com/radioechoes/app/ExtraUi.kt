@@ -358,10 +358,11 @@ fun SeriesTab() {
             val merged = remember(all, ArchiveIndex.shows) { ArchiveParse.mergeSeries(all, ArchiveIndex.shows) { SiteMerge.norm(it) } }
             val shown = remember(merged, q) { if (q.isBlank()) merged else merged.filter { it.name.contains(q, ignoreCase = true) } }
             LazyColumn(Modifier.fillMaxSize(), state = rememberKeptListState("browse-series")) {
-                items(shown, key = { it.name }) { s ->
+                itemsIndexed(shown, key = { _, it -> it.name }) { idx, s ->
                     Row(
                         Modifier
                             .fillMaxWidth()
+                            .stripe(idx)
                             .clickable { Nav.push(if (s.onSite) Screen.SeriesEps(s.name) else Screen.ArchiveSearch(s.name)) }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically

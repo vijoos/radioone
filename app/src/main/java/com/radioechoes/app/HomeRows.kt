@@ -240,6 +240,7 @@ fun HomeRecentList() {
         Row(
             Modifier
                 .fillMaxWidth()
+                .stripe(i)
                 .clickable { Playback.play(list, i) }
                 .padding(horizontal = 16.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically

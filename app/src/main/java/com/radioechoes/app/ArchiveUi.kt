@@ -48,10 +48,11 @@ private fun ArchiveMark() {
 
 /** One Internet Archive item found by a search, with its own small picture; tapping it opens the episodes inside. */
 @Composable
-fun ArchiveItemRow(item: ArchiveItem) {
+fun ArchiveItemRow(item: ArchiveItem, band: Int = -1) {
     Row(
         Modifier
             .fillMaxWidth()
+            .stripe(band)
             .clickable { Nav.push(Screen.ArchiveItemPage(item.identifier, item.title)) }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -102,7 +103,7 @@ fun ArchiveStrip(q: String, onSeeAll: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                r.v.items.take(3).forEach { ArchiveItemRow(it) }
+                r.v.items.take(3).forEachIndexed { i, it -> ArchiveItemRow(it, i) }
             }
         }
     }
@@ -124,7 +125,7 @@ fun ArchiveResults(q: String) {
         } else {
             Column(Modifier.fillMaxSize()) {
                 LazyColumn(Modifier.weight(1f)) {
-                    items(all, key = { it.identifier }) { ArchiveItemRow(it) }
+                    itemsIndexed(all, key = { _, it -> it.identifier }) { i, it -> ArchiveItemRow(it, i) }
                 }
                 if (hits.total > all.size) {
                     Surface(color = MaterialTheme.colorScheme.surfaceVariant) {

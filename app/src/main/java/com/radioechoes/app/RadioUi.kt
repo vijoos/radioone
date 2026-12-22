@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
@@ -189,7 +190,7 @@ private fun LiveStationsList() {
             Center { Text("No station matches.", textAlign = TextAlign.Center) }
         } else {
             LazyColumn(Modifier.fillMaxSize(), state = rememberKeptListState("live-list")) {
-                items(shown, key = { it.id }) { s -> LiveStationRow(s) }
+                itemsIndexed(shown, key = { _, it -> it.id }) { i, s -> LiveStationRow(s, i) }
             }
         }
     }
@@ -197,13 +198,14 @@ private fun LiveStationsList() {
 
 /** One live station as a list row (used in the Radio tab and on the seasonal pages). */
 @Composable
-fun LiveStationRow(s: LiveStation) {
+fun LiveStationRow(s: LiveStation, band: Int = -1) {
     val ctx = LocalContext.current.applicationContext
     val on = Playback.current?.id == s.id
     val said = if (on && Playback.isPlaying) Playback.nowPlaying else ""
     Row(
         Modifier
             .fillMaxWidth()
+            .stripe(band)
             .alpha(if (s.standby && !on) 0.45f else 1f)
             .clickable {
                 RadioTab.rememberLive(ctx, s.url)

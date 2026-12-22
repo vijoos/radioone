@@ -67,7 +67,7 @@ class AntiochCoreTest {
         assertEquals("12:30 PM", AntiochCore.clock(12, 30))
         assertEquals("11:30 PM", AntiochCore.clock(23, 30))
         assertTrue(AntiochCore.isAntioch("ABN Antioch OTR"))
-        assertTrue(AntiochCore.isAntioch("Antioch OTR (official stream)"))
+        assertTrue(AntiochCore.isAntioch("Antioch OTR"))
         assertFalse(AntiochCore.isAntioch("Conyers Old Time 600 AM"))
     }
 }

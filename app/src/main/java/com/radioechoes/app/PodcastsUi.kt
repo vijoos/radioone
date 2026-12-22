@@ -141,7 +141,7 @@ fun PodcastsPanel() {
                         }
                     }
                 }
-                itemsIndexed(shown, key = { i, p -> "p$i:${p.url}" }) { _, p -> PodRow(p) }
+                itemsIndexed(shown, key = { i, p -> "p$i:${p.url}" }) { i, p -> PodRow(p, i) }
                 if (hidden > 0) {
                     item(key = "hidden") {
                         TextButton(onClick = { ui.showHidden = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -163,7 +163,7 @@ fun PodcastsPanel() {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PodRow(p: PodcastInfo) {
+private fun PodRow(p: PodcastInfo, band: Int = -1) {
     val followed = Store.isFollowing(p.url)
     val fresh = Podcasts.newCounts[p.url] ?: 0
     var asking by remember { mutableStateOf(false) }
@@ -171,6 +171,7 @@ private fun PodRow(p: PodcastInfo) {
     Row(
         Modifier
             .fillMaxWidth()
+            .stripe(band)
             .combinedClickable(onClick = { Nav.push(Screen.Podcast(p.url)) }, onLongClick = { asking = true })
             .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -369,6 +370,6 @@ fun PodcastSearchResults(query: String) {
     val list = PodcastCore.search(Podcasts.everything(), query)
     LazyColumn(Modifier.fillMaxSize()) {
         if (list.isEmpty()) item(key = "none") { Center { Text("No podcast matches.") } }
-        itemsIndexed(list, key = { i, p -> "sp$i:${p.url}" }) { _, p -> PodRow(p) }
+        itemsIndexed(list, key = { i, p -> "sp$i:${p.url}" }) { i, p -> PodRow(p, i) }
     }
 }

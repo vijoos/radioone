@@ -685,6 +685,7 @@ fun EpisodeRow(ep: Episode, queue: List<Episode>, index: Int, showSeries: Boolea
     Row(
         Modifier
             .fillMaxWidth()
+            .stripe(index)
             .clickable { Playback.play(queue, index) }
             .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -764,10 +765,11 @@ fun EpisodeRow(ep: Episode, queue: List<Episode>, index: Int, showSeries: Boolea
 }
 
 @Composable
-fun SeriesRow(item: SeriesItem) {
+fun SeriesRow(item: SeriesItem, band: Int = -1) {
     Row(
         Modifier
             .fillMaxWidth()
+            .stripe(band)
             .clickable { Nav.push(Screen.SeriesEps(item.name)) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -781,10 +783,11 @@ fun SeriesRow(item: SeriesItem) {
 }
 
 @Composable
-fun LinkRow(title: String, subtitle: String = "", onClick: () -> Unit) {
+fun LinkRow(title: String, subtitle: String = "", band: Int = -1, onClick: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
+            .stripe(band)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
@@ -965,7 +968,7 @@ fun PageBody(page: Page, showFilter: Boolean, scrollKey: String = "", orderSwitc
                 }
             }
         }
-        itemsIndexed(ser, key = { _, s -> "s:" + s.name }) { _, s -> SeriesRow(s) }
+        itemsIndexed(ser, key = { _, s -> "s:" + s.name }) { i, s -> SeriesRow(s, i) }
         if (allEps.size > eps.size) {
             item(key = "hidden-note") {
                 Text(
@@ -1006,8 +1009,8 @@ fun CollectionsScreen() {
                 Center { Text("No collections found. Tap the browser icon to open them on the website.", textAlign = TextAlign.Center) }
             } else {
                 LazyColumn(Modifier.fillMaxSize()) {
-                    itemsIndexed(list, key = { _, l -> l.key }) { _, l ->
-                        LinkRow(l.label, "") { Nav.push(Screen.Collection(l.key, l.label.take(40))) }
+                    itemsIndexed(list, key = { _, l -> l.key }) { i, l ->
+                        LinkRow(l.label, "", i) { Nav.push(Screen.Collection(l.key, l.label.take(40))) }
                     }
                 }
             }
@@ -1208,7 +1211,7 @@ fun LibraryScreen() {
             0 -> LazyColumn(Modifier.fillMaxSize()) {
                 if (Store.favSeries.isNotEmpty()) {
                     item(key = "fs") { SectionTitle("Favorite series") }
-                    itemsIndexed(Store.favSeries.toList(), key = { _, n -> "fs:" + n }) { _, n -> SeriesRow(SeriesItem(n)) }
+                    itemsIndexed(Store.favSeries.toList(), key = { _, n -> "fs:" + n }) { i, n -> SeriesRow(SeriesItem(n), i) }
                 }
                 if (Store.favorites.isNotEmpty()) {
                     item(key = "fe") { SectionTitle("Favorite episodes") }
@@ -1294,8 +1297,8 @@ fun PlaylistsTab() {
                 Center { Text("Make a playlist, then use the ⋮ menu on any episode and choose “Add to playlist”.", textAlign = TextAlign.Center) }
             }
         }
-        itemsIndexed(lists, key = { _, p -> "pl:" + p.name }) { _, p ->
-            LinkRow(p.name, "${p.eps.size} episode(s)") { Nav.push(Screen.Playlist(p.name)) }
+        itemsIndexed(lists, key = { _, p -> "pl:" + p.name }) { i, p ->
+            LinkRow(p.name, "${p.eps.size} episode(s)", i) { Nav.push(Screen.Playlist(p.name)) }
         }
     }
 }
@@ -1463,6 +1466,7 @@ fun QueueScreen() {
                         Row(
                             Modifier
                                 .fillMaxWidth()
+                                .stripe(i)
                                 .clickable { Playback.jumpTo(i) }
                                 .padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 2.dp),
                             verticalAlignment = Alignment.CenterVertically

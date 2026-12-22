@@ -192,6 +192,7 @@ fun RecordingsTab() {
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .stripe(i)
                     .clickable { Playback.play(eps, i) }
                     .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -250,20 +251,20 @@ private fun ScheduledSection() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        items.forEach { s -> ScheduleRow(s) }
+        items.forEachIndexed { i, s -> ScheduleRow(s, i) }
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
 @Composable
-private fun ScheduleRow(s: RecSchedule) {
+private fun ScheduleRow(s: RecSchedule, band: Int = -1) {
     val next = remember(s.enabled, s.onceAtMs, s.days, s.hour, s.minute) {
         ScheduleCore.nextStart(s, System.currentTimeMillis())?.let {
             "Next: " + DateTimeFormatter.ofPattern("EEE d MMM HH:mm").format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
         } ?: (if (s.enabled) "Finished" else "Off")
     }
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+        Modifier.fillMaxWidth().stripe(band).padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {

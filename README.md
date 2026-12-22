@@ -218,4 +218,16 @@ ten seconds and hops to the next until you tap Stop or a station.
 - Antioch OTR programme in Indian time: the daily table from radio.macinmind.com (given in US Central time) is converted with the real time zones, so it
   moves one hour in the US summer. It shows "on now" and the next shows at the bottom of Home (tap to listen) and under the buttons in the live player
   of the Antioch station. The table is stored in the app (`AntiochCore.kt`); if the station changes its programme, edit `SLOTS` there.
-- A new live station entry, "Antioch OTR (official stream)", plays the address listed on the station's own site. The older "ABN Antioch OTR" entry is kept.
+- (3.8 also added a second Antioch station entry; it was taken out again in 3.9.)
+
+## Version 3.9
+- Antioch OTR rows now show the real programme. The app reads the station's own "Recent & Upcoming" page (radio.macinmind.com/days.php),
+  at most every 30 minutes, keeps a copy in the cache folder and shows, in Indian time, "Show - Episode (hourly heading)" for what is on now and what
+  follows (broadcast date and episode number are left out). The start time stays still; the line on the air now scrolls when it is too long.
+  If the page cannot be read or is out of date, the built-in hourly table from 3.8 is shown instead. See `AntiochSchedule.kt` (reader) and
+  `AntiochUi.kt` (screen and fetching). The reader works on the page text line by line, so a change to the page's layout may need a small fix there.
+- The words "Indian time" are gone from the two titles ("Antioch OTR (tap to listen)" on Home, "On Antioch OTR" in the player).
+- The extra "Antioch OTR (official stream)" station entry is removed; only the original ABN Antioch OTR entry remains.
+- Spreadsheet-style row shading: every second row in the long lists (episodes, series, live stations, search results, podcasts, recordings and schedules,
+  the queue, playlists, collections, Recently played and the Antioch rows) has a light grey band. The grey comes from the theme's text colour, so it suits
+  every theme (`Stripe.kt`). The rounded cards (On this day, Channels tiles) and the Settings rows are not shaded.

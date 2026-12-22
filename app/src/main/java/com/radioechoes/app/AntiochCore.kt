@@ -60,6 +60,15 @@ object AntiochCore {
         return "%d:%02d %s".format(h12, minute, if (h24 < 12) "AM" else "PM")
     }
 
+    /** A start time in Indian time ("4:30 AM"), with " tomorrow" added when it falls on the next Indian day. */
+    fun timeText(startMs: Long, nowMs: Long, showZone: ZoneId = ZoneId.of(SHOW_ZONE)): String {
+        val local = Instant.ofEpochMilli(startMs).atZone(showZone)
+        val nowIndia: LocalDate = Instant.ofEpochMilli(nowMs).atZone(showZone).toLocalDate()
+        var text = clock(local.hour, local.minute)
+        if (java.time.temporal.ChronoUnit.DAYS.between(nowIndia, local.toLocalDate()) == 1L) text += " tomorrow"
+        return text
+    }
+
     /**
      * The programme from the slot on the air at [nowMs] onwards: [count] rows (the first is "on now"), with the start
      * times in Indian time ("12:30 AM tomorrow" when a start falls on the next Indian day).
@@ -81,17 +90,12 @@ object AntiochCore {
         }
         starts.sortBy { it.first }
         val first = starts.indexOfLast { it.first <= nowMs }.coerceAtLeast(0)
-        val nowIndia: LocalDate = Instant.ofEpochMilli(nowMs).atZone(showZone).toLocalDate()
         val out = ArrayList<Row>()
         var i = first
         while (out.size < count && i + 1 < starts.size) {
             val (start, name) = starts[i]
             val end = starts[i + 1].first
-            val local = Instant.ofEpochMilli(start).atZone(showZone)
-            var text = clock(local.hour, local.minute)
-            val dayDiff = java.time.temporal.ChronoUnit.DAYS.between(nowIndia, local.toLocalDate())
-            if (dayDiff == 1L) text += " tomorrow"
-            out.add(Row(start, end, name, text, onNow = i == first))
+            out.add(Row(start, end, name, timeText(start, nowMs, showZone), onNow = i == first))
             i++
         }
         return out
