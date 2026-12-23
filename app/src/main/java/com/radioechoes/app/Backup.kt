@@ -14,7 +14,9 @@ object Backup {
         val followedFeeds: List<String> = emptyList(),
         val customFeeds: List<String> = emptyList(),
         val recentStations: List<String> = emptyList(),
-        val removedFeeds: List<String> = emptyList()
+        val removedFeeds: List<String> = emptyList(),
+        val ratings: List<RatingCore.Rating> = emptyList(),
+        val follows: List<FollowCore.Follow> = emptyList()
     )
 
     fun episodeJson(e: Episode): JSONObject {
@@ -49,7 +51,9 @@ object Backup {
         followedFeeds: List<String> = emptyList(),
         customFeeds: List<String> = emptyList(),
         recentStations: List<String> = emptyList(),
-        removedFeeds: List<String> = emptyList()
+        removedFeeds: List<String> = emptyList(),
+        ratings: List<RatingCore.Rating> = emptyList(),
+        follows: List<FollowCore.Follow> = emptyList()
     ): String {
         val root = JSONObject().put("app", "radioechoes").put("v", 1)
         val fav = JSONArray()
@@ -80,6 +84,8 @@ object Backup {
         strings("customFeeds", customFeeds)
         strings("recentStations", recentStations)
         strings("removedFeeds", removedFeeds)
+        root.put("ratings", JSONArray(RatingCore.encode(ratings)))
+        root.put("follows", JSONArray(FollowCore.encode(follows)))
         return root.toString()
     }
 
@@ -106,7 +112,9 @@ object Backup {
             },
             if (pd == null) emptyList() else (0 until pd.length()).map { pd.getInt(it) },
             if (fst == null) emptyList() else (0 until fst.length()).map { fst.getString(it) },
-            strings("followedFeeds"), strings("customFeeds"), strings("recentStations"), strings("removedFeeds")
+            strings("followedFeeds"), strings("customFeeds"), strings("recentStations"), strings("removedFeeds"),
+            RatingCore.decode(root.optJSONArray("ratings")?.toString().orEmpty()),
+            FollowCore.decode(root.optJSONArray("follows")?.toString().orEmpty())
         )
     }
 

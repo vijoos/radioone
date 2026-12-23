@@ -311,6 +311,7 @@ object Playback {
         channelMode = false
         artFor = null
         tried.clear()
+        openPlayerIfWanted()
         val window = list.drop(startIndex).take(100)
         window.forEach { queueMap[it.id] = it }
         c.setMediaItems(window.map { it.toMediaItem() }, 0, startMs ?: Store.position(first.id))
@@ -380,7 +381,13 @@ object Playback {
             return
         }
         liveTried.clear()
+        openPlayerIfWanted()
         startLive(ep)
+    }
+
+    /** When started by a tap on something to play, Now Playing opens at once (unless switched off in Settings). */
+    private fun openPlayerIfWanted() {
+        if (PlayerPrefs.openOnStart) Nav.showPlayer = true
     }
 
     /** Moves to the next (+1) or previous (-1) live station that responds. */

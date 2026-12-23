@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,7 +61,10 @@ object AntiochData {
         val file = File(ctx.cacheDir, "antioch_days.html")
         if (entries.isEmpty() && file.exists()) {
             val cached = withContext(Dispatchers.IO) { runCatching { AntiochSchedule.parse(file.readText()) }.getOrDefault(emptyList()) }
-            if (cached.isNotEmpty()) entries = cached
+            if (cached.isNotEmpty()) {
+                entries = cached
+                runCatching { AntiochFollow.sync() }
+            }
         }
         if (System.currentTimeMillis() < nextTry) return
         busy = true
@@ -72,6 +76,7 @@ object AntiochData {
             val parsed = AntiochSchedule.parse(html)
             if (parsed.isNotEmpty()) {
                 entries = parsed
+                runCatching { AntiochFollow.sync() }
                 nextTry = System.currentTimeMillis() + 30 * 60_000L
                 withContext(Dispatchers.IO) { runCatching { file.writeText(html) } }
             } else {
@@ -86,7 +91,7 @@ object AntiochData {
 }
 
 /** Schedules a one-time recording of one programme line, with a short message about the result. */
-private fun recordRow(ctx: Context, r: AntiochCore.Row) {
+internal fun recordRow(ctx: Context, r: AntiochCore.Row) {
     val st = LiveStations.all.firstOrNull { AntiochCore.isAntioch(it.title) && !it.standby }
     if (st == null) {
         Toast.makeText(ctx, "The Antioch station is not in the station list.", Toast.LENGTH_LONG).show()
@@ -140,13 +145,19 @@ fun AntiochBlock(count: Int, playable: Boolean, modifier: Modifier = Modifier) {
                 } else Modifier
             )
     ) {
-        Text(
-            if (playable) "Antioch OTR (tap to listen)" else "On Antioch OTR",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (playable) "Antioch OTR (tap to listen)" else "On Antioch OTR",
+                modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(onClick = {
+                if (!playable) Nav.showPlayer = false
+                Nav.push(Screen.AntiochGuide)
+            }) { Text("Guide") }
+        }
         rows.forEachIndexed { idx, r ->
             Row(
                 Modifier.fillMaxWidth().stripe(idx).padding(horizontal = 16.dp, vertical = 6.dp),

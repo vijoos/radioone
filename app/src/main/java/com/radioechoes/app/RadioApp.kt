@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 
 class RadioApp : Application() {
     override fun onCreate() {
@@ -15,7 +17,13 @@ class RadioApp : Application() {
         Podcasts.init(this)
         RecSchedules.init(this)
         RecTidy.init(this)
+        PlayerPrefs.init(this)
+        Boost.init(this)
+        Ratings.init(this)
+        AntiochFollow.init(this)
         RecTidy.run(this)
+        // Shows followed on Antioch: look at the programme now, so reminders and recordings are lined up.
+        if (AntiochFollow.list.isNotEmpty()) MainScope().launch { AntiochData.refresh(this@RadioApp) }
         BwArt.init(this)
         Site.init(this)
         LiveStations.load(this)

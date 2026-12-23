@@ -168,5 +168,6 @@ class RecordAlarmReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         RecSchedules.rescheduleAll()
+        AntiochFollow.rescheduleAll()
     }
 }

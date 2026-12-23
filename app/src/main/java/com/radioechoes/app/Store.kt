@@ -172,7 +172,8 @@ object Store {
 
     fun exportAll(): String = Backup.export(
         favorites.toList(), favSeries.toList(), playlists.toList(), played.keys.toList(), favStations.toList(),
-        followedFeeds.toList(), customFeeds.toList(), recentStations.toList(), removedFeeds.toList()
+        followedFeeds.toList(), customFeeds.toList(), recentStations.toList(), removedFeeds.toList(),
+        Ratings.list.toList(), AntiochFollow.list.toList()
     )
 
     /** Adds everything from a backup file to this phone's library. Returns a message to show. */
@@ -213,6 +214,8 @@ object Store {
         saveStrings("recentStations", recentStations)
         d.removedFeeds.forEach { if (!removedFeeds.contains(it)) removedFeeds.add(it) }
         saveStrings("removedFeeds", removedFeeds)
+        Ratings.merge(d.ratings)
+        AntiochFollow.mergeImported(d.follows)
         return "Loaded ${favorites.size - favBefore} new favourites, ${favStations.size - stationsBefore} favourite stations, " +
             "${followedFeeds.size - followBefore} followed podcasts, " +
             "${d.playlists.size} playlists and ${d.played.size} played marks"

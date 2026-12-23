@@ -84,6 +84,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -374,6 +375,7 @@ sealed class Screen {
     object Collections : Screen()
     object OnThisDay : Screen()
     object Settings : Screen()
+    object AntiochGuide : Screen()
     data class Genre(val name: String) : Screen()
     data class ArchiveItemPage(val identifier: String, val title: String) : Screen()
     data class ArchiveSearch(val query: String) : Screen()
@@ -861,6 +863,7 @@ fun ScreenHost(s: Screen) {
         is Screen.Search -> SearchScreen()
         is Screen.Library -> LibraryScreen()
         is Screen.Settings -> SettingsScreen()
+        is Screen.AntiochGuide -> AntiochGuideScreen()
         is Screen.AllSeries -> PageScreen("All series A–Z", Site.ALL_SERIES, seriesAreItems = true)
         is Screen.Recent -> PageScreen("Recent additions", Site.RECENT)
         is Screen.Collections -> CollectionsScreen()
@@ -1216,7 +1219,7 @@ fun LibraryScreen() {
             IconButton(onClick = { Nav.push(Screen.Settings) }) { Icon(Icons.Filled.Settings, "Settings") }
         }
         ScrollableTabRow(selectedTabIndex = tab, edgePadding = 8.dp) {
-            listOf("Favorites", "Downloads", "Playlists", "History", "Recordings").forEachIndexed { i, name ->
+            listOf("Favorites", "Downloads", "Playlists", "History", "Recordings", "My best").forEachIndexed { i, name ->
                 Tab(selected = tab == i, onClick = { tab = i }) {
                     Text(name, maxLines = 1, softWrap = false, fontSize = 12.sp, modifier = Modifier.padding(vertical = 14.dp))
                 }
@@ -1240,6 +1243,7 @@ fun LibraryScreen() {
             1 -> DownloadsTab()
             2 -> PlaylistsTab()
             4 -> RecordingsTab()
+            5 -> RatedTab()
             else -> HistoryTab()
         }
     }
@@ -1391,12 +1395,23 @@ fun ChoiceRow(options: List<String>, selected: Int, onPick: (Int) -> Unit) {
 @Composable
 fun SettingsScreen() {
     val bytes = remember { Store.downloadBytes() }
+    val settingsCtx = LocalContext.current.applicationContext
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Header("Settings", onBack = { Nav.pop() })
         SectionTitle("Appearance")
         ThemeSection()
         SectionTitle("Genre pictures")
         ChoiceRow(Art.STYLE_NAMES, Store.genreStyle) { i -> Store.chooseGenreStyle(i) }
+        SectionTitle("When I start something")
+        ChoiceRow(listOf("Open Now Playing", "Keep it small"), if (PlayerPrefs.openOnStart) 0 else 1) { i -> PlayerPrefs.choose(settingsCtx, i == 0) }
+        SectionTitle("Volume boost")
+        ChoiceRow(Boost.LABELS, Boost.index) { i -> Boost.choose(settingsCtx, i) }
+        Text(
+            "Makes quiet old recordings louder. Try Low first; High may distort.",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         GenreStylePreview()
         SectionTitle("Text size")
         ChoiceRow(
@@ -1561,11 +1576,42 @@ fun PlayerScreen() {
             Modifier.fillMaxWidth().heightIn(min = minH).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // What the magnifier searches for: the series (or title) of an episode; for a live station the show on now.
+            val isAntiochLive = ep.isLive && AntiochCore.isAntioch(ep.title)
+            val liveText = when {
+                !ep.isLive -> ""
+                isAntiochLive -> AntiochSchedule.rows(AntiochData.entries, System.currentTimeMillis(), 1).firstOrNull()?.title.orEmpty().ifEmpty { Playback.nowPlaying }
+                else -> Playback.nowPlaying
+            }
+            val searchName = ShowName.searchFor(ep.isLive, ep.series, ep.title, liveText)
+            var showRate by remember { mutableStateOf(false) }
+            val rated = !ep.isLive && Ratings.get(ep.id) != null
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { Nav.showPlayer = false }) { Icon(Icons.Filled.KeyboardArrowDown, "Minimize") }
+                // keeps the title centred: as wide as the icons on the right
+                Spacer(Modifier.width(if (ep.isLive) 0.dp else if (searchName.isNotBlank()) 96.dp else 48.dp))
                 Text("Now playing", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (ep.isLive) Spacer(Modifier.size(48.dp)) else BrowserButton(Site.playUrl(ep.id))
+                if (searchName.isNotBlank()) {
+                    IconButton(onClick = {
+                        Nav.searchQuery = searchName
+                        Nav.showPlayer = false
+                        Nav.push(Screen.Search)
+                    }) { Icon(Icons.Filled.Search, "Search for this show") }
+                } else if (ep.isLive) {
+                    Spacer(Modifier.size(48.dp))
+                }
+                if (!ep.isLive) {
+                    IconButton(onClick = { showRate = true }) {
+                        Icon(
+                            if (rated) Icons.Filled.Star else Icons.Filled.StarBorder,
+                            "Rate this episode",
+                            tint = if (rated) MaterialTheme.colorScheme.primary else LocalContentColor.current
+                        )
+                    }
+                    BrowserButton(Site.playUrl(ep.id))
+                }
             }
+            if (showRate) RatingDialog(ep) { showRate = false }
             Spacer(Modifier.weight(1f))
             // The Antioch station also shows its programme under the buttons, so its picture is a little smaller to leave room.
             val antioch = ep.isLive && AntiochCore.isAntioch(ep.title)

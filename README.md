@@ -245,3 +245,23 @@ ten seconds and hops to the next until you tap Stop or a station.
 - Keep recordings: Settings > Storage has a rule (Keep all, Newest 10, Newest 25, 30 days), applied at app start, when a recording is saved and when
   the rule is changed. Favourites, recordings in a playlist, the episode playing and anything saved in the last 15 minutes are never removed
   (`TidyCore`, `Tidy.kt`). The default is Keep all.
+
+## Version 4.1
+- Now Playing opens by itself when you tap something to play (an episode, a station, a show). Settings > "When I start something" switches this
+  to "Keep it small" (only the small player bar then). It does not open when you tap the item that is already playing, or when the app moves to
+  the next episode by itself.
+- Magnifier in the top bar of Now Playing: opens the normal Search screen (RadioEchoes and the Internet Archive) with the show's name filled in:
+  the series (else the title) of an episode; for a live station the show on now (Antioch: from the programme; other stations: the stream's own
+  "now playing" text). With nothing to search for, the icon is not shown (`ShowName` in `FollowCore.kt`).
+- Star in the top bar of Now Playing (episodes): 1 to 5 stars and an optional note. Library > "My best" lists the rated episodes, highest first,
+  and ratings are part of the backup file (`RatingCore.kt`, `Ratings.kt`, `GuideUi.kt`).
+- Volume boost (Settings): Off, Low, Medium, High, using Android's LoudnessEnhancer on the player's audio (`PlayerSettings.kt`, set up in `PlaybackService.kt`).
+  Gains are 0, 3, 6 and 9 dB; change `GAIN_MB` if they should be different.
+- Antioch guide: the "Guide" button in the Antioch block (Home and live player) opens a screen with the programme from the show on now, grouped by
+  Indian day, with a filter by show name, a star to follow a show and the record dot (`AntiochGuideScreen` in `GuideUi.kt`, `GuideCore`). The station's
+  page covers about a day and a half ahead, so that is how far the guide goes.
+- Follow a show (Antioch): the star in the guide opens "Notify me before it starts" / "Record it" / "Stop following". For every upcoming episode of
+  a followed show in the loaded programme, the app sets a reminder alarm (a notification two minutes before) or schedules a one-time recording through
+  the existing scheduler, once per episode (a repeat in a "Replay" slot is skipped). It looks whenever the programme loads: when the app starts (if any
+  show is followed), from Home or from the guide. Followed shows are part of the backup (`AntiochFollow.kt`, `FollowCore`). Reminders are set again after
+  a restart (`BootReceiver`).

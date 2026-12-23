@@ -48,6 +48,10 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                Boost.attach(audioSessionId)
+            }
+
             override fun onMetadata(metadata: Metadata) {
                 for (i in 0 until metadata.length()) {
                     val entry = metadata.get(i)
@@ -56,6 +60,7 @@ class PlaybackService : MediaSessionService() {
             }
         })
         session = MediaSession.Builder(this, player).build()
+        Boost.attach(player.audioSessionId)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -66,6 +71,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        Boost.release()
         session?.run {
             player.release()
             release()
