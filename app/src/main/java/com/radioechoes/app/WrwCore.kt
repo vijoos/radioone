@@ -6,13 +6,29 @@ import java.time.LocalDate
 object WrwCore {
     const val SERIES = "When Radio Was"
     const val SITE = "http://www.whenradiowas.com"
-    const val PAST = "https://www.radiospirits.com/onradio/wrw_past.asp"
-    const val FUTURE = "https://www.radiospirits.com/onradio/wrw_future.asp"
+    const val PAST = "https://www.radiospirits.com/onradio/wrw_past.asp?source=wrw&pcode=WRW2008"
+    const val FUTURE = "https://www.radiospirits.com/onradio/wrw_future.asp?source=wrw&pcode=WRW2008"
 
     private fun two(n: Int) = n.toString().padStart(2, '0')
     fun url(d: LocalDate) = "http://www.radiospirits.com/wrwshows/wrw_" + two(d.monthValue) + "_" + two(d.dayOfMonth) + "_" + two(d.year % 100) + ".mp3"
     fun id(d: LocalDate) = 1_900_000_000 + (d.year % 100) * 10_000 + d.monthValue * 100 + d.dayOfMonth
     fun isWrw(url: String) = url.contains("radiospirits.com/wrwshows/")
+
+    private val GENRES = mapOf(
+        "Comedy" to "skelton abner burns benny carson fibber gildersleeve brooks harris allen riley blondie aldrich bergen duffy",
+        "Detective" to "dollar marlowe calledx spade boston shadow dragnet mrkeen nickcarter thinman",
+        "Thriller" to "suspense lightsout innersanctum whistler escape mysterious",
+        "Western" to "gunsmoke loneranger haveguns ciscokid fortlaramie sixshooter",
+        "SciFi" to "xminus dimension 2000plus",
+        "Adventure" to "superman chandu greenhornet sergeantpreston",
+        "Drama" to "mayorofthetown widder thisismybest lux playhouse cavalcade"
+    )
+
+    /** A genre for a show's picture; blank when the show is not one we know. */
+    fun genreOf(show: String): String {
+        val k = show.lowercase().filter { it.isLetterOrDigit() }
+        return GENRES.entries.firstOrNull { (_, words) -> words.split(' ').any { it in k } }?.key.orEmpty()
+    }
 
     private val DAY = Regex("(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day (\\d\\d-\\d\\d)")
 

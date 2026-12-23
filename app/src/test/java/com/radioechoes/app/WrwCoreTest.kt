@@ -22,6 +22,12 @@ class WrwCoreTest {
         assertEquals("The Big Sleep", ShowName.wordsOnly("480112 The Big Sleep Ep 12"))
     }
 
+    @Test fun genres() {
+        assertEquals("Comedy", WrwCore.genreOf("Burns & Allen"))
+        assertEquals("Thriller", WrwCore.genreOf("Suspense"))
+        assertEquals("Detective", WrwCore.genreOf("Yours Truly, Johnny Dollar"))
+    }
+
     @Test fun bothWaysOfFollowing() {
         assertEquals(FollowCore.BOTH, FollowCore.modeFor(true, true))
         assertEquals(FollowCore.BOTH, FollowCore.decode(FollowCore.encode(listOf(FollowCore.Follow("X", FollowCore.BOTH))))[0].mode)

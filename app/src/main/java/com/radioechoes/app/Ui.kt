@@ -1764,8 +1764,9 @@ private fun Labelled(icon: androidx.compose.ui.graphics.vector.ImageVector, labe
 private fun BoostButton() {
     var menu by remember { mutableStateOf(false) }
     val ctx = LocalContext.current.applicationContext
-    Box {
-        Labelled(Icons.Filled.VolumeUp, "Volume boost", if (Boost.index == 0) MaterialTheme.colorScheme.onSurfaceVariant else null) { menu = true }
+    val on = Boost.index > 0
+    Box(Modifier.background(if (on) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent, androidx.compose.foundation.shape.CircleShape)) {
+        Labelled(Icons.Filled.VolumeUp, "Volume boost", if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)) { menu = true }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             Boost.LABELS.forEachIndexed { i, l -> DropdownMenuItem(text = { Text(if (i == Boost.index) "✓ Boost: $l" else "Boost: $l") }, onClick = { Boost.choose(ctx, i); menu = false }) }
         }
