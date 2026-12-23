@@ -225,6 +225,25 @@ fun HomeOtrcatRow() {
     }
 }
 
+/** "When Radio Was" on Home: the newest days as covers (each day is one file with two shows), then the full list. */
+@Composable
+fun HomeWrw() {
+    val res by rememberCachedLoad("wrw") { wrwRecent().ifEmpty { throw java.io.IOException("none") } }
+    SectionTitle(WrwCore.SERIES, "See all") { Nav.push(Screen.Wrw) }
+    when (val r = res) {
+        is Load.Loading -> RowNote("Looking for recent shows…")
+        is Load.Err -> RowNote("Radio Spirits could not be reached just now.")
+        is Load.Ok -> CoverRow {
+            val eps = r.v.take(ROW_MAX)
+            items(eps.size) { i ->
+                val ep = eps[i]
+                CoverTile(ep.title, { Playback.play(eps, i) }, sub = ep.size) { m -> EpisodeArt(ep, m) }
+            }
+            item(key = "more") { MoreTile { Nav.push(Screen.Wrw) } }
+        }
+    }
+}
+
 private const val RECENT_MAX = 8
 
 /** "Recently played" on Home: the last things played (episodes, OTR Cat, live radio), one under the other, each with its cover. */
