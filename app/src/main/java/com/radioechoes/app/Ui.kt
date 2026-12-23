@@ -1407,12 +1407,6 @@ fun SettingsScreen() {
         ThemeSection()
         SectionTitle("Genre pictures")
         ChoiceRow(Art.STYLE_NAMES, Store.genreStyle) { i -> Store.chooseGenreStyle(i) }
-        Text(
-            "Makes quiet old recordings louder. Try Low first; High may distort.",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
         GenreStylePreview()
         SectionTitle("Text size")
         ChoiceRow(
@@ -1594,8 +1588,9 @@ fun PlayerScreen() {
                     var more by remember { mutableStateOf(false) }
                     val uri = LocalUriHandler.current
                     IconButton(onClick = { more = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                    SleepMenu(sleepMenu) { sleepMenu = false }
                     DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                        DropdownMenuItem(text = { Text("Restart") }, onClick = { Playback.seekTo(0); more = false })
+                        DropdownMenuItem(text = { Text("Sleep timer" + when { Playback.sleepAtEnd -> " (end of episode)"; sleepLeft > 0 -> " ($sleepLeft min left)"; else -> "" }) }, onClick = { more = false; sleepMenu = true })
                         DropdownMenuItem(text = { Text("Open in browser") }, onClick = { uri.openUri(if (WrwCore.isWrw(ep.url)) WrwCore.SITE else Site.playUrl(ep.id)); more = false })
                     }
                 }
@@ -1682,21 +1677,10 @@ fun PlayerScreen() {
                     }
                 }
                 if (!ep.isLive) BoostButton()
-                Box {
-                    val sleepText = when {
-                        Playback.sleepAtEnd -> "End"
-                        sleepLeft > 0 -> "$sleepLeft min"
-                        else -> "Sleep"
-                    }
-                    Labelled(Icons.Filled.Bedtime, sleepText) { sleepMenu = true }
-                    DropdownMenu(expanded = sleepMenu, onDismissRequest = { sleepMenu = false }) {
-                        listOf(15, 30, 45, 60, 90).forEach { m ->
-                            DropdownMenuItem(text = { Text("$m minutes") }, onClick = { Playback.setSleep(m); sleepMenu = false })
-                        }
-                        DropdownMenuItem(text = { Text("End of this episode") }, onClick = { Playback.setSleepAtEnd(); sleepMenu = false })
-                        DropdownMenuItem(text = { Text("Off") }, onClick = { Playback.setSleep(0); sleepMenu = false })
-                    }
-                }
+                if (ep.isLive) Box {
+                    Labelled(Icons.Filled.Bedtime, "Sleep timer") { sleepMenu = true }
+                    SleepMenu(sleepMenu) { sleepMenu = false }
+                } else Labelled(Icons.Filled.Replay, "Restart") { Playback.seekTo(0) }
                 if (ep.isLive) {
                     val starred = Store.isFavStation(ep.url)
                     Labelled(if (starred) Icons.Filled.Star else Icons.Filled.StarBorder, "Favourite") { Store.toggleFavStation(ep.url) }
@@ -1737,7 +1721,6 @@ fun PlayerScreen() {
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
-                Text("Download", style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -1771,10 +1754,9 @@ fun OrderSwitch() {
 
 
 @Composable
-private fun Labelled(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    Column(Modifier.clickable(onClick = onClick).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-        Text(label, style = MaterialTheme.typography.labelSmall)
+private fun Labelled(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
+    Column(Modifier.clickable(onClick = onClick).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, label, tint = tint ?: MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -1783,9 +1765,20 @@ private fun BoostButton() {
     var menu by remember { mutableStateOf(false) }
     val ctx = LocalContext.current.applicationContext
     Box {
-        Labelled(Icons.Filled.VolumeUp, "Boost: " + Boost.LABELS[Boost.index]) { menu = true }
+        Labelled(Icons.Filled.VolumeUp, "Volume boost", if (Boost.index == 0) MaterialTheme.colorScheme.onSurfaceVariant else null) { menu = true }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            Boost.LABELS.forEachIndexed { i, l -> DropdownMenuItem(text = { Text(l) }, onClick = { Boost.choose(ctx, i); menu = false }) }
+            Boost.LABELS.forEachIndexed { i, l -> DropdownMenuItem(text = { Text(if (i == Boost.index) "✓ Boost: $l" else "Boost: $l") }, onClick = { Boost.choose(ctx, i); menu = false }) }
         }
+    }
+}
+
+@Composable
+private fun SleepMenu(expanded: Boolean, onDismiss: () -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        listOf(15, 30, 45, 60, 90).forEach { m ->
+            DropdownMenuItem(text = { Text("$m minutes") }, onClick = { Playback.setSleep(m); onDismiss() })
+        }
+        DropdownMenuItem(text = { Text("End of this episode") }, onClick = { Playback.setSleepAtEnd(); onDismiss() })
+        DropdownMenuItem(text = { Text("Sleep timer off") }, onClick = { Playback.setSleep(0); onDismiss() })
     }
 }

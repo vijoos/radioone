@@ -215,7 +215,11 @@ fun GenreArt(genre: String, modifier: Modifier = Modifier) {
 
 /** The show's real cover from the Internet Archive when it has one, otherwise the genre artwork. */
 @Composable
-fun EpisodeArt(ep: Episode, modifier: Modifier = Modifier) {
+fun EpisodeArt(original: Episode, modifier: Modifier = Modifier) {
+    val ep = if (!WrwCore.isWrw(original.url)) original else {
+        val shows = original.title.split(" / ").map { it.replace("Adv.", "Adventures") }
+        original.copy(series = shows.firstOrNull { Art.coverFor(it).isNotBlank() } ?: shows.first())
+    }
     val genre = Art.genreOf(ep)
     val pic = Art.artOf(ep)
     if (pic.isBlank()) {

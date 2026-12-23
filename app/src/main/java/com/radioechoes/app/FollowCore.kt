@@ -26,13 +26,19 @@ object ShowName {
         if (isLive) showOf(liveText) else series.trim().ifBlank { title.trim() }
 
     /** The magnifier's searches, best first: show and episode, episode alone, show alone. */
+    /** Drops dates, episode numbers and words like "Episode" or "Part", keeping the words. */
+    fun wordsOnly(s: String): String = s.split(' ', '_')
+        .filter { w -> w.none { it.isDigit() } && w.lowercase().trim { !it.isLetter() } !in setOf("", "ep", "eps", "episode", "part", "pt", "no") }
+        .joinToString(" ") { it.trim('(', ')', '[', ']', ':', ',', '-', '#', '.') }
+
+    /** The magnifier's searches, best first. */
     fun queries(isLive: Boolean, series: String, title: String, liveText: String): List<String> {
         var show = if (isLive) showOf(liveText) else series.trim()
         var episode = if (isLive) liveText.substringAfter(" - ", "").trim() else title.trim()
         if (show == WrwCore.SERIES) { show = title.substringBefore(" / ").trim(); episode = "" }
         if (show.isNotEmpty() && episode.startsWith(show, ignoreCase = true)) episode = episode.drop(show.length).trim(' ', '-', ':')
         val both = if (show.isEmpty() || episode.isEmpty()) "" else "$show $episode"
-        return listOf(both, episode, show).filter { it.isNotBlank() }.distinct()
+        return listOf(both, episode, show).map { wordsOnly(it) }.filter { it.isNotBlank() }.distinct()
     }
 }
 

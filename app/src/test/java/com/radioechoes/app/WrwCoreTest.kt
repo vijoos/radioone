@@ -18,6 +18,10 @@ class WrwCoreTest {
         assertEquals(listOf("Suspense Back For Christmas", "Back For Christmas", "Suspense"), ShowName.queries(false, "Suspense", "Back For Christmas", ""))
     }
 
+    @Test fun magnifierDropsNumbers() {
+        assertEquals("The Big Sleep", ShowName.wordsOnly("480112 The Big Sleep Ep 12"))
+    }
+
     @Test fun bothWaysOfFollowing() {
         assertEquals(FollowCore.BOTH, FollowCore.modeFor(true, true))
         assertEquals(FollowCore.BOTH, FollowCore.decode(FollowCore.encode(listOf(FollowCore.Follow("X", FollowCore.BOTH))))[0].mode)

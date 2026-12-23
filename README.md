@@ -8,6 +8,11 @@ A native Android app for browsing and playing old time radio from radioechoes.co
 - Download episodes for offline listening
 - "Spin the Dial" plays something random
 
+## 4.3
+- Player buttons are icons only; Restart replaces Sleep for episodes, and Sleep is in the ⋮ menu.
+- Magnifier ignores dates and numbers. When Radio Was shows show covers. Recordings on Home.
+- GitHub workflow actions updated.
+
 ## 4.2
 - New Now Playing screen: labelled buttons, Boost on the player, magnifier beside the show name, ⋮ menu.
 - Now Playing always opens; that setting and the Volume boost setting are gone.

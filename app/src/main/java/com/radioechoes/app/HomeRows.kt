@@ -244,6 +244,27 @@ fun HomeWrw() {
     }
 }
 
+/** The recording running now and the next few scheduled ones; nothing when there are none. */
+@Composable
+fun HomeRecordings() {
+    val now = System.currentTimeMillis()
+    val next = RecSchedules.list.mapNotNull { s -> ScheduleCore.nextStart(s, now)?.let { it to s.title } }.sortedBy { it.first }.take(4)
+    if (!Recorder.active && next.isEmpty()) return
+    val open = {
+        Nav.libraryTab = 4
+        Nav.tab(Screen.Library)
+    }
+    val format = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM, h:mm a", java.util.Locale.ENGLISH)
+    Column {
+        SectionTitle("Recordings", "See all") { open() }
+        if (Recorder.active) RowNote("● Recording now: " + Recorder.title)
+        next.forEach { (at, title) ->
+            val time = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).format(format)
+            RowNote(time + " · " + title)
+        }
+    }
+}
+
 private const val RECENT_MAX = 8
 
 /** "Recently played" on Home: the last things played (episodes, OTR Cat, live radio), one under the other, each with its cover. */
