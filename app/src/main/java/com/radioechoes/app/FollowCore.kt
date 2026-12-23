@@ -24,11 +24,31 @@ object ShowName {
      */
     fun searchFor(isLive: Boolean, series: String, title: String, liveText: String): String =
         if (isLive) showOf(liveText) else series.trim().ifBlank { title.trim() }
+
+    /** The magnifier's searches, best first: show and episode, episode alone, show alone. */
+    fun queries(isLive: Boolean, series: String, title: String, liveText: String): List<String> {
+        var show = if (isLive) showOf(liveText) else series.trim()
+        var episode = if (isLive) liveText.substringAfter(" - ", "").trim() else title.trim()
+        if (show == WrwCore.SERIES) { show = title.substringBefore(" / ").trim(); episode = "" }
+        if (show.isNotEmpty() && episode.startsWith(show, ignoreCase = true)) episode = episode.drop(show.length).trim(' ', '-', ':')
+        val both = if (show.isEmpty() || episode.isEmpty()) "" else "$show $episode"
+        return listOf(both, episode, show).filter { it.isNotBlank() }.distinct()
+    }
 }
 
 object FollowCore {
     const val NOTIFY = 0
     const val RECORD = 1
+    const val BOTH = 2
+
+    fun notifies(mode: Int) = mode != RECORD
+    fun records(mode: Int) = mode != NOTIFY
+    fun modeFor(notify: Boolean, record: Boolean): Int? = if (notify && record) BOTH else if (notify) NOTIFY else if (record) RECORD else null
+    fun doneKey(mode: Int, k: String) = (if (mode == RECORD) "R:" else "N:") + k
+
+    /** A plain key is from 4.1: it was a reminder if one is still waiting for it, else treated as handled both ways. */
+    fun isDone(mode: Int, k: String, done: Set<String>, armed: Set<String>) =
+        doneKey(mode, k) in done || (k in done && (mode == NOTIFY || k !in armed))
 
     class Follow(val show: String, val mode: Int)
 
@@ -51,7 +71,7 @@ object FollowCore {
             val s = a.getString(it)
             val bar = s.indexOf('|')
             if (bar < 1 || bar == s.length - 1) null
-            else Follow(s.substring(bar + 1), if (s.substring(0, bar) == "1") RECORD else NOTIFY)
+            else Follow(s.substring(bar + 1), s.substring(0, bar).toIntOrNull()?.takeIf { it in NOTIFY..BOTH } ?: NOTIFY)
         }
     } catch (e: Exception) {
         emptyList()
@@ -75,7 +95,7 @@ object FollowCore {
      * The upcoming airings of followed shows still to be dealt with: later than "now" by a short lead time, not an episode already
      * handled ([done]) and each episode only once (a repeat in a "Replay" slot is skipped), in time order.
      */
-    fun hits(entries: List<AntiochSchedule.Entry>, follows: List<Follow>, nowMs: Long, done: Set<String>): List<Hit> {
+    fun hits(entries: List<AntiochSchedule.Entry>, follows: List<Follow>, nowMs: Long, done: Set<String>, armed: Set<String> = emptySet()): List<Hit> {
         val sorted = entries.sortedBy { it.startMs }.distinctBy { it.startMs }
         val seen = HashSet<String>()
         val out = ArrayList<Hit>()
@@ -83,7 +103,8 @@ object FollowCore {
             if (e.startMs <= nowMs + MIN_LEAD_MS) return@forEachIndexed
             val f = follows.firstOrNull { ShowName.key(it.show) == ShowName.key(ShowName.showOf(e.text)) } ?: return@forEachIndexed
             val k = epKey(e.text)
-            if (k in done || !seen.add(k)) return@forEachIndexed
+            val pending = (notifies(f.mode) && !isDone(NOTIFY, k, done, armed)) || (records(f.mode) && !isDone(RECORD, k, done, armed))
+            if (!pending || !seen.add(k)) return@forEachIndexed
             val end = if (i + 1 < sorted.size) sorted[i + 1].startMs else e.startMs + 30 * 60_000L
             out.add(Hit(f, e, k, end))
         }

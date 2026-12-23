@@ -23,6 +23,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -164,6 +165,7 @@ fun FollowDialog(show: String, onDismiss: () -> Unit) {
     val current = FollowCore.modeOf(AntiochFollow.list.toList(), show)
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false),
         title = { Text("Follow " + show) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -172,19 +174,19 @@ fun FollowDialog(show: String, onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(4.dp))
-                val pick: (Int) -> Unit = { mode ->
-                    AntiochFollow.follow(show, mode)
-                    onDismiss()
+                val notify = current != null && FollowCore.notifies(current)
+                val record = current != null && FollowCore.records(current)
+                val set: (Boolean, Boolean) -> Unit = { n, r ->
+                    val mode = FollowCore.modeFor(n, r)
+                    if (mode == null) AntiochFollow.unfollow(show) else AntiochFollow.follow(show, mode)
                 }
-                if (current == FollowCore.NOTIFY) Button(onClick = { pick(FollowCore.NOTIFY) }, modifier = Modifier.fillMaxWidth()) { Text("Notify me before it starts") }
-                else OutlinedButton(onClick = { pick(FollowCore.NOTIFY) }, modifier = Modifier.fillMaxWidth()) { Text("Notify me before it starts") }
-                if (current == FollowCore.RECORD) Button(onClick = { pick(FollowCore.RECORD) }, modifier = Modifier.fillMaxWidth()) { Text("Record it") }
-                else OutlinedButton(onClick = { pick(FollowCore.RECORD) }, modifier = Modifier.fillMaxWidth()) { Text("Record it") }
-                if (current != null) {
-                    TextButton(onClick = {
-                        AntiochFollow.unfollow(show)
-                        onDismiss()
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Stop following") }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Notify me before it starts", Modifier.weight(1f))
+                    Switch(checked = notify, onCheckedChange = { set(it, record) })
+                }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Record it", Modifier.weight(1f))
+                    Switch(checked = record, onCheckedChange = { set(notify, it) })
                 }
             }
         },

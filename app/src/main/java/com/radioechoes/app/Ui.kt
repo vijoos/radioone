@@ -1,5 +1,6 @@
 package com.radioechoes.app
 
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material.icons.filled.Replay
 import android.content.Intent
@@ -376,6 +377,8 @@ sealed class Screen {
     object OnThisDay : Screen()
     object Settings : Screen()
     object AntiochGuide : Screen()
+    object Wrw : Screen()
+    data class Magnify(val queries: List<String>) : Screen()
     data class Genre(val name: String) : Screen()
     data class ArchiveItemPage(val identifier: String, val title: String) : Screen()
     data class ArchiveSearch(val query: String) : Screen()
@@ -864,6 +867,8 @@ fun ScreenHost(s: Screen) {
         is Screen.Library -> LibraryScreen()
         is Screen.Settings -> SettingsScreen()
         is Screen.AntiochGuide -> AntiochGuideScreen()
+        is Screen.Wrw -> WrwScreen()
+        is Screen.Magnify -> MagnifyScreen(s.queries)
         is Screen.AllSeries -> PageScreen("All series A–Z", Site.ALL_SERIES, seriesAreItems = true)
         is Screen.Recent -> PageScreen("Recent additions", Site.RECENT)
         is Screen.Collections -> CollectionsScreen()
@@ -1402,10 +1407,6 @@ fun SettingsScreen() {
         ThemeSection()
         SectionTitle("Genre pictures")
         ChoiceRow(Art.STYLE_NAMES, Store.genreStyle) { i -> Store.chooseGenreStyle(i) }
-        SectionTitle("When I start something")
-        ChoiceRow(listOf("Open Now Playing", "Keep it small"), if (PlayerPrefs.openOnStart) 0 else 1) { i -> PlayerPrefs.choose(settingsCtx, i == 0) }
-        SectionTitle("Volume boost")
-        ChoiceRow(Boost.LABELS, Boost.index) { i -> Boost.choose(settingsCtx, i) }
         Text(
             "Makes quiet old recordings louder. Try Low first; High may distort.",
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
@@ -1586,29 +1587,17 @@ fun PlayerScreen() {
             val searchName = ShowName.searchFor(ep.isLive, ep.series, ep.title, liveText)
             var showRate by remember { mutableStateOf(false) }
             val rated = !ep.isLive && Ratings.get(ep.id) != null
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { Nav.showPlayer = false }) { Icon(Icons.Filled.KeyboardArrowDown, "Minimize") }
-                // keeps the title centred: as wide as the icons on the right
-                Spacer(Modifier.width(if (ep.isLive) 0.dp else if (searchName.isNotBlank()) 96.dp else 48.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { Nav.showPlayer = false }) { Icon(Icons.Filled.KeyboardArrowDown, "Minimise") }
                 Text("Now playing", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (searchName.isNotBlank()) {
-                    IconButton(onClick = {
-                        Nav.searchQuery = searchName
-                        Nav.showPlayer = false
-                        Nav.push(Screen.Search)
-                    }) { Icon(Icons.Filled.Search, "Search for this show") }
-                } else if (ep.isLive) {
-                    Spacer(Modifier.size(48.dp))
-                }
-                if (!ep.isLive) {
-                    IconButton(onClick = { showRate = true }) {
-                        Icon(
-                            if (rated) Icons.Filled.Star else Icons.Filled.StarBorder,
-                            "Rate this episode",
-                            tint = if (rated) MaterialTheme.colorScheme.primary else LocalContentColor.current
-                        )
+                if (ep.isLive) Spacer(Modifier.size(48.dp)) else Box {
+                    var more by remember { mutableStateOf(false) }
+                    val uri = LocalUriHandler.current
+                    IconButton(onClick = { more = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                    DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                        DropdownMenuItem(text = { Text("Restart") }, onClick = { Playback.seekTo(0); more = false })
+                        DropdownMenuItem(text = { Text("Open in browser") }, onClick = { uri.openUri(if (WrwCore.isWrw(ep.url)) WrwCore.SITE else Site.playUrl(ep.id)); more = false })
                     }
-                    BrowserButton(Site.playUrl(ep.id))
                 }
             }
             if (showRate) RatingDialog(ep) { showRate = false }
@@ -1620,16 +1609,21 @@ fun PlayerScreen() {
             Spacer(Modifier.padding(8.dp))
             Text(ep.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.padding(4.dp))
-            if (ep.series.isNotBlank()) {
-                if (ep.isLive) {
-                    Text(ep.series, color = MaterialTheme.colorScheme.primary)
-                } else {
-                    TextButton(onClick = { Nav.showPlayer = false; Nav.push(Screen.SeriesEps(ep.series)) }) { Text(ep.series, color = MaterialTheme.colorScheme.primary) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (ep.series.isNotBlank()) {
+                    if (ep.isLive || WrwCore.isWrw(ep.url)) Text(ep.series, color = MaterialTheme.colorScheme.primary)
+                    else TextButton(onClick = { Nav.showPlayer = false; Nav.push(Screen.SeriesEps(ep.series)) }) { Text(ep.series, color = MaterialTheme.colorScheme.primary) }
                 }
+                val queries = ShowName.queries(ep.isLive, ep.series, ep.title, liveText)
+                if (queries.isNotEmpty()) IconButton(onClick = {
+                    Nav.showPlayer = false
+                    Nav.push(Screen.Magnify(queries))
+                }) { Icon(Icons.Filled.Search, "Search for this show") }
             }
             if (ep.date.isNotBlank()) Text("Broadcast ${fmtAired(ep.date).ifBlank { ep.date }}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             SourceBadge(Playback.source)
             SourceCredit()
+            if (WrwCore.isWrw(ep.url)) Text("Free daily show from Radio Spirits", style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.weight(1f))
 
             if (ep.isLive) {
@@ -1678,44 +1672,23 @@ fun PlayerScreen() {
                 }
             }
 
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = if (ep.isLive) 24.dp else 0.dp, vertical = if (ep.isLive) 16.dp else 0.dp),
-                horizontalArrangement = if (ep.isLive) Arrangement.SpaceBetween else Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 if (!ep.isLive) Box {
-                    TextButton(onClick = { speedMenu = true }) {
-                        Icon(Icons.Filled.Speed, "Playback speed")
-                        Spacer(Modifier.width(4.dp))
-                        Text("${Playback.speed}x")
-                    }
+                    Labelled(Icons.Filled.Speed, "${Playback.speed}x") { speedMenu = true }
                     DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
                         listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { s ->
                             DropdownMenuItem(text = { Text("${s}x") }, onClick = { Playback.changeSpeed(s); speedMenu = false })
                         }
                     }
                 }
+                if (!ep.isLive) BoostButton()
                 Box {
                     val sleepText = when {
-                        Playback.sleepAtEnd -> "End of episode"
+                        Playback.sleepAtEnd -> "End"
                         sleepLeft > 0 -> "$sleepLeft min"
-                        else -> ""
+                        else -> "Sleep"
                     }
-                    if (ep.isLive) {
-                        FilledTonalButton(onClick = { sleepMenu = true }, shape = RoundedCornerShape(50)) {
-                            Icon(Icons.Filled.Bedtime, null)
-                            Spacer(Modifier.width(6.dp))
-                            Text(sleepText.ifEmpty { "Sleep" })
-                        }
-                    } else {
-                        TextButton(onClick = { sleepMenu = true }) {
-                            Icon(Icons.Filled.Bedtime, "Sleep timer")
-                            if (sleepText.isNotEmpty()) {
-                                Spacer(Modifier.width(4.dp))
-                                Text(if (Playback.sleepAtEnd) "End" else sleepText)
-                            }
-                        }
-                    }
+                    Labelled(Icons.Filled.Bedtime, sleepText) { sleepMenu = true }
                     DropdownMenu(expanded = sleepMenu, onDismissRequest = { sleepMenu = false }) {
                         listOf(15, 30, 45, 60, 90).forEach { m ->
                             DropdownMenuItem(text = { Text("$m minutes") }, onClick = { Playback.setSleep(m); sleepMenu = false })
@@ -1726,35 +1699,23 @@ fun PlayerScreen() {
                 }
                 if (ep.isLive) {
                     val starred = Store.isFavStation(ep.url)
-                    IconButton(onClick = { Store.toggleFavStation(ep.url) }) {
-                        Icon(
-                            if (starred) Icons.Filled.Star else Icons.Filled.StarBorder,
-                            if (starred) "Favourite station, tap to remove" else "Add to favourite stations",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    Labelled(if (starred) Icons.Filled.Star else Icons.Filled.StarBorder, "Favourite") { Store.toggleFavStation(ep.url) }
                     RecordPill(ep)
-                }
-                if (!ep.isLive) IconButton(onClick = { Playback.seekTo(0) }) {
-                    Icon(Icons.Filled.Replay, "Restart", tint = MaterialTheme.colorScheme.primary)
-                }
-                if (!ep.isLive) IconButton(onClick = { Nav.showQueue = true }) {
-                    Icon(Icons.Filled.QueueMusic, "Queue", tint = MaterialTheme.colorScheme.primary)
-                }
+                } else Labelled(Icons.Filled.QueueMusic, "Queue") { Nav.showQueue = true }
             }
 
             if (ep.isLive) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = if (antioch) 0.dp else 16.dp), horizontalArrangement = Arrangement.Center) {
+                    BoostButton()
+                    Spacer(Modifier.width(16.dp))
                     SchedulePill(ep)
                 }
                 if (antioch) AntiochBlock(count = 3, playable = false, modifier = Modifier.padding(bottom = 8.dp))
             } else Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { Store.toggleFavorite(ep) }) {
-                    Icon(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite", tint = MaterialTheme.colorScheme.primary)
-                }
-                IconButton(onClick = { picker = true }) {
-                    Icon(Icons.Filled.PlaylistAdd, "Add to playlist", tint = MaterialTheme.colorScheme.primary)
-                }
+                Labelled(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite") { Store.toggleFavorite(ep) }
+                Labelled(Icons.Filled.PlaylistAdd, "Playlist") { picker = true }
+                Labelled(if (rated) Icons.Filled.Star else Icons.Filled.StarBorder, "Rate") { showRate = true }
+                if (!WrwCore.isWrw(ep.url)) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 IconButton(onClick = {
                     if (dl == null) {
                         scope.launch {
@@ -1775,6 +1736,8 @@ fun PlayerScreen() {
                         "Download",
                         tint = MaterialTheme.colorScheme.primary
                     )
+                }
+                Text("Download", style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -1805,3 +1768,24 @@ fun OrderSwitch() {
     }
 }
 
+
+
+@Composable
+private fun Labelled(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Column(Modifier.clickable(onClick = onClick).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun BoostButton() {
+    var menu by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current.applicationContext
+    Box {
+        Labelled(Icons.Filled.VolumeUp, "Boost: " + Boost.LABELS[Boost.index]) { menu = true }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            Boost.LABELS.forEachIndexed { i, l -> DropdownMenuItem(text = { Text(l) }, onClick = { Boost.choose(ctx, i); menu = false }) }
+        }
+    }
+}

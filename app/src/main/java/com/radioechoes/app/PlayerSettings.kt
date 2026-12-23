@@ -7,23 +7,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** Whether Now Playing opens by itself when you start something (on by default). */
-object PlayerPrefs {
-    var openOnStart by mutableStateOf(true)
-        private set
-
-    private fun prefs(ctx: Context) = ctx.getSharedPreferences("playerprefs", Context.MODE_PRIVATE)
-
-    fun init(ctx: Context) {
-        openOnStart = prefs(ctx).getBoolean("openOnStart", true)
-    }
-
-    fun choose(ctx: Context, open: Boolean) {
-        openOnStart = open
-        prefs(ctx).edit().putBoolean("openOnStart", open).apply()
-    }
-}
-
 /** Volume boost for quiet recordings, using Android's loudness enhancer on the player's audio. */
 object Boost {
     val LABELS = listOf("Off", "Low", "Medium", "High")

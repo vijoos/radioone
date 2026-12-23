@@ -71,6 +71,11 @@ object AntiochFollow {
         val n = FollowCore.upsert(list.toList(), show, mode)
         list.clear()
         list.addAll(n)
+        if (!FollowCore.notifies(mode)) {
+            val gone = armed.filter { ShowName.key(ShowName.showOf(it.text)) == ShowName.key(show) }
+            gone.forEach { cancelAlarm(it.key); done.remove(FollowCore.doneKey(FollowCore.NOTIFY, it.key)); done.remove(it.key) }
+            armed.removeAll(gone.toSet())
+        }
         save()
         sync()
     }
@@ -80,7 +85,7 @@ object AntiochFollow {
         list.clear()
         list.addAll(n)
         val gone = armed.filter { ShowName.key(ShowName.showOf(it.text)) == ShowName.key(show) }
-        gone.forEach { cancelAlarm(it.key) }
+        gone.forEach { cancelAlarm(it.key); done.remove(FollowCore.doneKey(FollowCore.NOTIFY, it.key)); done.remove(it.key) }
         armed.removeAll(gone.toSet())
         save()
     }
@@ -103,18 +108,21 @@ object AntiochFollow {
         LiveStations.load(ctx)
         val url = LiveStations.all.firstOrNull { AntiochCore.isAntioch(it.title) && !it.standby }?.url
         var changed = false
-        for (h in FollowCore.hits(AntiochData.entries, list.toList(), now, done.toSet())) {
-            val ok = if (h.follow.mode == FollowCore.RECORD) {
-                if (url == null) false
-                else if (RecordPlan.alreadyHas(RecSchedules.list, h.entry.text, url, now)) true
-                else RecSchedules.addOnce(h.entry.text, url, RecordPlan.forRow(h.entry.startMs, h.endMs, now)) == null
-            } else {
+        val waiting = armed.map { it.key }.toSet()
+        for (h in FollowCore.hits(AntiochData.entries, list.toList(), now, done.toSet(), waiting)) {
+            val had = done.toSet()
+            if (FollowCore.notifies(h.follow.mode) && !FollowCore.isDone(FollowCore.NOTIFY, h.epKey, had, waiting)) {
                 armReminder(ctx, h.epKey, h.entry, now)
-                true
-            }
-            if (ok) {
-                done.add(h.epKey)
+                done.add(FollowCore.doneKey(FollowCore.NOTIFY, h.epKey))
                 changed = true
+            }
+            if (url != null && FollowCore.records(h.follow.mode) && !FollowCore.isDone(FollowCore.RECORD, h.epKey, had, waiting)) {
+                val ok = RecordPlan.alreadyHas(RecSchedules.list, h.entry.text, url, now) ||
+                    RecSchedules.addOnce(h.entry.text, url, RecordPlan.forRow(h.entry.startMs, h.endMs, now)) == null
+                if (ok) {
+                    done.add(FollowCore.doneKey(FollowCore.RECORD, h.epKey))
+                    changed = true
+                }
             }
         }
         if (armed.removeAll { it.startMs < now - 60 * 60 * 1000L }) changed = true

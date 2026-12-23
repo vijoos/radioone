@@ -387,7 +387,7 @@ object Playback {
 
     /** When started by a tap on something to play, Now Playing opens at once (unless switched off in Settings). */
     private fun openPlayerIfWanted() {
-        if (PlayerPrefs.openOnStart) Nav.showPlayer = true
+        Nav.showPlayer = true
     }
 
     /** Moves to the next (+1) or previous (-1) live station that responds. */

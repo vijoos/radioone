@@ -17,7 +17,6 @@ class RadioApp : Application() {
         Podcasts.init(this)
         RecSchedules.init(this)
         RecTidy.init(this)
-        PlayerPrefs.init(this)
         Boost.init(this)
         Ratings.init(this)
         AntiochFollow.init(this)

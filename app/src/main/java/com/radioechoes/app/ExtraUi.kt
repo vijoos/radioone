@@ -77,6 +77,7 @@ fun HomeScreen() {
         item(key = "title") { HomeTitle() }
         item(key = "search") { HomeSearchBar() }
         item(key = "quick") { HomeQuickRow(app) }
+        item(key = "wrw") { HomeWrw() }
         item(key = "sotd") { HomeShowOfDay() }
         item(key = "otrcat") { HomeOtrcatRow() }
         item(key = "today") { HomeTodayRow() }

@@ -8,6 +8,13 @@ A native Android app for browsing and playing old time radio from radioechoes.co
 - Download episodes for offline listening
 - "Spin the Dial" plays something random
 
+## 4.2
+- New Now Playing screen: labelled buttons, Boost on the player, magnifier beside the show name, ⋮ menu.
+- Now Playing always opens; that setting and the Volume boost setting are gone.
+- When Radio Was card on Home (Radio Spirits' free daily show, play only).
+- Follow a show: Notify and Record can both be on.
+- Magnifier tries show and episode, then episode, then show.
+
 ## Get the APK
 1. Upload everything in this folder to a GitHub repository.
 2. Open the repository's **Actions** tab. The **Build APK** job starts by itself (3-6 minutes).

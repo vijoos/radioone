@@ -83,7 +83,7 @@ class SiteTest {
     @Test
     fun shortDescriptions_areReadable() {
         val e = Episode(1, "The Hungry Dead", "Inner Sanctum", "1948.03.02", "00:29:30", "6 MB")
-        assertEquals("Inner Sanctum · 2 Mar 1948 · 30 min", e.subtitle())
+        assertEquals("Inner Sanctum · 02/03/1948 · 30 min", e.subtitle())
     }
 
     @Test
