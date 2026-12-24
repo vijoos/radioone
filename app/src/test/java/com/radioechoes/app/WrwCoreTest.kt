@@ -15,7 +15,7 @@ class WrwCoreTest {
     }
 
     @Test fun magnifierTriesShowAndEpisodeFirst() {
-        assertEquals(listOf("Suspense Back For Christmas", "Back For Christmas", "Suspense"), ShowName.queries(false, "Suspense", "Back For Christmas", ""))
+        assertEquals(listOf("Back For Christmas", "Suspense"), ShowName.queries(false, "Suspense", "Back For Christmas", ""))
     }
 
     @Test fun magnifierDropsNumbers() {

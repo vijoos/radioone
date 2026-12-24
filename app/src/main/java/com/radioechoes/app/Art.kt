@@ -334,3 +334,16 @@ object SeriesDirectory {
         out
     }
 }
+
+/** Live radio: the picture of the programme now on air, when its name is one we can match; otherwise the usual art. */
+@Composable
+fun LiveShowArt(ep: Episode, liveText: String, modifier: Modifier = Modifier) {
+    val show = ShowName.showOf(liveText)
+    val genre = SeriesDirectory.genreOf(show) ?: WrwCore.genreOf(show)
+    if (show.isBlank() || (genre.isBlank() && Art.coverFor(show).isBlank())) {
+        EpisodeArt(ep, modifier)
+    } else {
+        SeriesArt(show, genre, modifier)
+        CommonsCredit(Episode(0, "", show, url = ""))
+    }
+}

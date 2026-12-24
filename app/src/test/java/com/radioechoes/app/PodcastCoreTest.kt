@@ -152,7 +152,7 @@ class PodcastCoreTest {
     fun theBuiltInList_isReadable_hasNoBackticks_andNoRepeats() {
         val f = File("src/main/assets/podcasts.csv")
         val l = PodcastCore.parseList(f.readText())
-        assertTrue("expected the whole list, got ${l.size}", l.size >= 140)
+        assertTrue("expected the whole list, got ${l.size}", l.size >= 65)
         assertEquals(l.size, l.map { it.url.lowercase() }.toSet().size)
         assertTrue(l.all { PodcastCore.isWebAddress(it.url) && !it.url.contains('`') && it.name.isNotBlank() })
         assertTrue(l.first().name.contains("OTRR"))

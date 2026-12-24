@@ -1599,7 +1599,8 @@ fun PlayerScreen() {
             Spacer(Modifier.weight(1f))
             // The Antioch station also shows its programme under the buttons, so its picture is a little smaller to leave room.
             val antioch = ep.isLive && AntiochCore.isAntioch(ep.title)
-            EpisodeArt(ep, Modifier.fillMaxWidth(if (antioch) 0.42f else 0.62f).aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
+            if (ep.isLive) LiveShowArt(ep, liveText, Modifier.fillMaxWidth(if (antioch) 0.42f else 0.62f).aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
+            else EpisodeArt(ep, Modifier.fillMaxWidth(if (antioch) 0.42f else 0.62f).aspectRatio(1f).clip(RoundedCornerShape(24.dp)))
             CommonsCredit(ep, Modifier.fillMaxWidth(0.8f).padding(top = 4.dp))
             Spacer(Modifier.padding(8.dp))
             Text(ep.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)

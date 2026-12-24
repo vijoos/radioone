@@ -37,8 +37,7 @@ object ShowName {
         var episode = if (isLive) liveText.substringAfter(" - ", "").trim() else title.trim()
         if (show == WrwCore.SERIES) { show = title.substringBefore(" / ").trim(); episode = "" }
         if (show.isNotEmpty() && episode.startsWith(show, ignoreCase = true)) episode = episode.drop(show.length).trim(' ', '-', ':')
-        val both = if (show.isEmpty() || episode.isEmpty()) "" else "$show $episode"
-        return listOf(both, episode, show).map { wordsOnly(it) }.filter { it.isNotBlank() }.distinct()
+        return listOf(episode, show).map { wordsOnly(it) }.filter { it.isNotBlank() }.distinct()
     }
 }
 

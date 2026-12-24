@@ -95,14 +95,26 @@ object Playback {
     var sleepAtEnd by mutableStateOf(false)
     var message by mutableStateOf<String?>(null)
 
+    private var appCtx: Context? = null
+    val ready: Boolean get() = controller != null
+
+    private fun widget() {
+        val ctx = appCtx ?: return
+        val ep = current ?: return
+        val title = if (ep.isLive && nowPlaying.isNotBlank()) ep.title + " · " + nowPlaying else ep.title
+        RadioWidget.show(ctx, title, isPlaying)
+    }
+
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
             isPlaying = playing
+            widget()
             if (!playing) controller?.let { saveProgress(it) }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             applyItem(mediaItem)
+            widget()
             controller?.let { refreshQueue(it) }
             controller?.let { c2 -> if (channelMode && c2.mediaItemCount - c2.currentMediaItemIndex < 6) onChannelNeedsMore?.invoke() }
             prefetchNext()
@@ -121,6 +133,7 @@ object Playback {
             } else {
                 ""
             }
+            widget()
         }
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
@@ -188,6 +201,7 @@ object Playback {
     }
 
     fun connect(ctx: Context) {
+        appCtx = ctx.applicationContext
         if (controller != null || connecting) return
         connecting = true
         val token = SessionToken(ctx, ComponentName(ctx, PlaybackService::class.java))
@@ -201,6 +215,7 @@ object Playback {
                 refreshQueue(c)
                 isPlaying = c.isPlaying
                 speed = c.playbackParameters.speed
+                widget()
                 val hadPending = pending != null
                 pending?.invoke()
                 pending = null

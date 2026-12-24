@@ -8,6 +8,10 @@ A native Android app for browsing and playing old time radio from radioechoes.co
 - Download episodes for offline listening
 - "Spin the Dial" plays something random
 
+## 4.5
+- Magnifier: episode then show, each on the Internet Archive then RadioEchoes.
+- 18 podcasts added, doubtful ones removed. Live radio programme covers. Home-screen widget.
+
 ## 4.4
 - When Radio Was shows get genre pictures. Boost button clearly shows off and on.
 
