@@ -78,11 +78,11 @@ fun HomeScreen() {
         item(key = "search") { HomeSearchBar() }
         item(key = "quick") { HomeQuickRow(app) }
         item(key = "rec") { HomeRecordings() }
-        item(key = "wrw") { HomeWrw() }
         item(key = "sotd") { HomeShowOfDay() }
         item(key = "otrcat") { HomeOtrcatRow() }
         item(key = "today") { HomeTodayRow() }
         item(key = "recent") { HomeRecentList() }
+        item(key = "wrw") { HomeWrw() }
         item(key = "antioch") { AntiochBlock(count = 4, playable = true, modifier = Modifier.padding(top = 8.dp)) }
     }
 }

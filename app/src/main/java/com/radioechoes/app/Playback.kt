@@ -101,8 +101,9 @@ object Playback {
     private fun widget() {
         val ctx = appCtx ?: return
         val ep = current ?: return
-        val title = if (ep.isLive && nowPlaying.isNotBlank()) ep.title + " · " + nowPlaying else ep.title
-        RadioWidget.show(ctx, title, isPlaying)
+        val onAir = ep.isLive && nowPlaying.isNotBlank()
+        val art = if (onAir) Art.coverFor(nowPlaying.substringBefore(" - ")) .ifBlank { ep.art } else ep.art
+        RadioWidget.show(ctx, if (onAir) nowPlaying else ep.title, if (onAir) ep.title else ep.series, art, ep.isLive, isPlaying)
     }
 
     private val listener = object : Player.Listener {
@@ -468,6 +469,7 @@ object Playback {
         if (clean.isNotEmpty()) {
             nowPlaying = clean
             playerGaveTitle = true
+            widget()
         }
     }
 
@@ -487,7 +489,7 @@ object Playback {
                         }
                     }
                     val clean = LiveParse.cleanNowPlaying(raw, ep.title)
-                    if (clean.isNotEmpty() && current?.id == ep.id) nowPlaying = clean
+                    if (clean.isNotEmpty() && current?.id == ep.id) { nowPlaying = clean; widget() }
                 }
                 delay(NP_POLL_MS)
             }

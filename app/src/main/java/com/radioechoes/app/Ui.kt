@@ -1696,6 +1696,7 @@ fun PlayerScreen() {
                     SchedulePill(ep)
                 }
                 if (antioch) AntiochBlock(count = 3, playable = false, modifier = Modifier.padding(bottom = 8.dp))
+                else GridBlock(ep.url)
             } else Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 Labelled(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite") { Store.toggleFavorite(ep) }
                 Labelled(Icons.Filled.PlaylistAdd, "Playlist") { picker = true }
