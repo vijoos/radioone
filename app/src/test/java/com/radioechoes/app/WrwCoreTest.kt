@@ -15,7 +15,12 @@ class WrwCoreTest {
     }
 
     @Test fun magnifierTriesShowAndEpisodeFirst() {
-        assertEquals(listOf("Back For Christmas", "Suspense"), ShowName.queries(false, "Suspense", "Back For Christmas", ""))
+        assertEquals(listOf("Back For Christmas Suspense", "Suspense"), ShowName.queries(false, "Suspense", "Back For Christmas", ""))
+    }
+
+    @Test fun magnifierOnLiveUsesShowAlongWithEpisode() {
+        assertEquals(listOf("Aunt Emma The Six Shooter", "The Six Shooter"), ShowName.queries(true, "", "Box", "The Six Shooter - Aunt Emma"))
+        assertEquals(listOf("Suspense"), ShowName.queries(true, "", "Box", "Suspense"))
     }
 
     @Test fun magnifierDropsNumbers() {

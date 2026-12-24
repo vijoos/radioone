@@ -259,7 +259,7 @@ object Store {
         return now
     }
 
-    /** Takes a podcast out of the list for good (it is also un-followed); [restoreRemovedFeeds] brings them all back. */
+    /** Takes a podcast out of the list for good (it is also un-followed). */
     fun removeFeed(url: String) {
         if (!removedFeeds.contains(url)) removedFeeds.add(url)
         followedFeeds.remove(url)
@@ -269,12 +269,8 @@ object Store {
         saveStrings("customFeeds", customFeeds)
     }
 
-    fun restoreRemovedFeeds() {
-        removedFeeds.clear()
-        saveStrings("removedFeeds", removedFeeds)
-    }
-
     fun addCustomFeed(url: String) {
+        if (removedFeeds.remove(url)) saveStrings("removedFeeds", removedFeeds) // adding it by hand brings it back
         if (customFeeds.contains(url)) return
         customFeeds.add(0, url)
         saveStrings("customFeeds", customFeeds)

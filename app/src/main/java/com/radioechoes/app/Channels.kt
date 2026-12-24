@@ -176,6 +176,20 @@ object Channels {
         withContext(Dispatchers.IO) { readCatalog(ctx.applicationContext) }
     }
 
+    /** Reads only the series covers, at app start, so live radio has them before Mix is ever opened. */
+    suspend fun loadCovers(ctx: Context) {
+        withContext(Dispatchers.IO) {
+            try { applyCovers(JSONObject(catalogText(ctx.applicationContext))) } catch (e: Exception) { }
+        }
+    }
+
+    private fun applyCovers(js: JSONObject) {
+        val cv = js.optJSONObject("covers") ?: return
+        val found = HashMap<String, String>()
+        for (k in cv.keys()) found[SiteMerge.norm(k)] = cv.getString(k)
+        main.post { Art.covers = found }
+    }
+
     suspend fun ensureLoaded(ctx: Context) {
         if (loaded) return
         loaded = true
@@ -214,12 +228,7 @@ object Channels {
             builtTag = js.optString("built", "0").filter { it.isLetterOrDigit() }
             val meta = js.optJSONArray("meta")
             val chs = js.getJSONObject("channels")
-            val cv = js.optJSONObject("covers")
-            if (cv != null) {
-                val found = HashMap<String, String>()
-                for (k in cv.keys()) found[SiteMerge.norm(k)] = cv.getString(k)
-                main.post { Art.covers = found }
-            }
+            applyCovers(js)
             val list = ArrayList<Station>()
             val everything = ArrayList<Episode>()
             if (meta != null) {

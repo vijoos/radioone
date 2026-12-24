@@ -8,6 +8,11 @@ A native Android app for browsing and playing old time radio from radioechoes.co
 - Download episodes for offline listening
 - "Spin the Dial" plays something random
 
+## 4.6
+- Magnifier: episode and show together (Internet Archive, then RadioEchoes), then the show alone.
+- Series covers are read when the app starts. Abbott and Costello counts as Comedy.
+- Two dead podcasts removed; removed podcasts can no longer be restored.
+
 ## 4.5
 - Magnifier: episode then show, each on the Internet Archive then RadioEchoes.
 - 18 podcasts added, doubtful ones removed. Live radio programme covers. Home-screen widget.

@@ -26,6 +26,7 @@ class RadioApp : Application() {
         BwArt.init(this)
         Site.init(this)
         LiveStations.load(this)
+        MainScope().launch { Channels.loadCovers(this@RadioApp) }
         Playback.defaultArt = { ep -> Art.fileUri(this, Art.genreOf(ep)) }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {

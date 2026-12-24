@@ -119,7 +119,6 @@ fun PodcastsPanel() {
                 itemsIndexed(list, key = { i, e -> "ne$i:${e.id}" }) { i, e -> EpisodeRow(e, list, i) }
             }
         } else {
-            val removedCount = Store.removedFeeds.size
             val ready = Podcasts.ready // read here, so the list is built again as soon as the built-in list has been read
             val all = Podcasts.everything()
             val base = if (ui.filter == 1) all.filter { Store.isFollowing(it.url) } else all
@@ -146,13 +145,6 @@ fun PodcastsPanel() {
                     item(key = "hidden") {
                         TextButton(onClick = { ui.showHidden = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
                             Text("$hidden feeds are hidden because they did not work. Show them")
-                        }
-                    }
-                }
-                if (removedCount > 0 && ui.filter == 0) {
-                    item(key = "restore") {
-                        TextButton(onClick = { Store.restoreRemovedFeeds() }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                            Text("Restore the $removedCount podcasts you removed")
                         }
                     }
                 }
@@ -217,7 +209,7 @@ private fun RemovePodcastDialog(name: String, onDone: () -> Unit, onRemove: () -
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text("Remove this podcast?") },
-        text = { Text("“$name” is taken out of the list. You can bring removed podcasts back with “Restore” at the bottom of the list.") },
+        text = { Text("“$name” is taken out of the list. To have it again, add its feed address yourself.") },
         confirmButton = { TextButton(onClick = { onRemove(); onDone() }) { Text("Remove") } },
         dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } }
     )

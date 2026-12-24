@@ -15,7 +15,7 @@ object WrwCore {
     fun isWrw(url: String) = url.contains("radiospirits.com/wrwshows/")
 
     private val GENRES = mapOf(
-        "Comedy" to "skelton abner burns benny carson fibber gildersleeve brooks harris allen riley blondie aldrich bergen duffy",
+        "Comedy" to "abbott costello skelton abner burns benny carson fibber gildersleeve brooks harris allen riley blondie aldrich bergen duffy",
         "Detective" to "dollar marlowe calledx spade boston shadow dragnet mrkeen nickcarter thinman",
         "Thriller" to "suspense lightsout innersanctum whistler escape mysterious",
         "Western" to "gunsmoke loneranger haveguns ciscokid fortlaramie sixshooter",

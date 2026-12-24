@@ -277,7 +277,7 @@ object Podcasts {
 
     /**
      * Once, in version 3.4: every podcast marked as failed (and not followed) is taken out of the list, so the dead ones are gone
-     * without checking them again. Restore (at the foot of the podcast list) brings any of them back.
+     * without checking them again.
      */
     fun purgeFailedOnce() {
         val p = prefs() ?: return
@@ -299,7 +299,7 @@ object Podcasts {
         if (urls.isNotEmpty()) retryUrls(urls)
     }
 
-    /** "Remove them": takes every podcast that is marked as failed (and not followed) out of the list; Restore brings them back. */
+    /** "Remove them": takes every podcast that is marked as failed (and not followed) out of the list. */
     fun removeFailed() {
         val urls = PodcastCore.failedUrls(prefs()?.all?.keys.orEmpty()).filter { !Store.isFollowing(it) }
         urls.forEach { Store.removeFeed(it); newCounts.remove(it) }
