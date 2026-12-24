@@ -1,15 +1,13 @@
 package com.radioechoes.app
 
 import android.content.Context
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -23,7 +21,8 @@ object ListenStats {
     fun add(ctx: Context, show: String, seconds: Long) {
         val key = "s|" + month() + "|" + show
         val p = prefs(ctx)
-        p.edit().putLong(key, p.getLong(key, 0L) + seconds).apply()
+        p.edit().putLong(key, p.getLong(key, 0L) + seconds)
+            .putLong("t|" + month() + "|" + show, System.currentTimeMillis()).apply()
     }
 
     fun finished(ctx: Context, id: Int) {
@@ -39,27 +38,19 @@ object ListenStats {
             .map { it.key.removePrefix(start) to (it.value as? Long ?: 0L) }.toMap()
     }
 
+    fun lastAt(ctx: Context, show: String): Long = prefs(ctx).getLong("t|" + month() + "|" + show, 0L)
+
     fun done(ctx: Context): Int = prefs(ctx).getStringSet("done|" + month(), emptySet()).orEmpty().size
 }
 
+/** The month's listening, on the Settings page: the show heard most recently comes first. */
 @Composable
-fun MyListeningRow() {
+fun ListeningSection() {
     val ctx = LocalContext.current
-    var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) { Text("My listening") }
-    if (!open) return
     val shows = ListenStats.shows(ctx)
-    AlertDialog(
-        onDismissRequest = { open = false },
-        confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
-        title = { Text("My listening this month") },
-        text = {
-            Column {
-                Text("Time listened: " + StatsCore.time(shows.values.sum()))
-                Text("Episodes finished: " + ListenStats.done(ctx))
-                if (shows.isEmpty()) Text("Counting starts now. Play something.")
-                else StatsCore.top(shows, 5).forEachIndexed { i, s -> Text("${i + 1}. ${s.first}: ${StatsCore.time(s.second)}") }
-            }
-        }
-    )
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Text("This month: " + StatsCore.time(shows.values.sum()) + ", episodes finished: " + ListenStats.done(ctx))
+        if (shows.isEmpty()) Text("Nothing counted yet.")
+        else StatsCore.recent(shows, { ListenStats.lastAt(ctx, it) }, 15).forEach { Text("${it.first}: ${StatsCore.time(it.second)}") }
+    }
 }

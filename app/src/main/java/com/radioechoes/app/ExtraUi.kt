@@ -84,7 +84,6 @@ fun HomeScreen() {
         item(key = "recent") { HomeRecentList() }
         item(key = "wrw") { HomeWrw() }
         item(key = "antioch") { AntiochBlock(count = 4, playable = true, modifier = Modifier.padding(top = 8.dp)) }
-        item(key = "stats") { MyListeningRow() }
     }
 }
 

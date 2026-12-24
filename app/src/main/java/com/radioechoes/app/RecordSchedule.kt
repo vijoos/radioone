@@ -169,5 +169,6 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         RecSchedules.rescheduleAll()
         AntiochFollow.rescheduleAll()
+        GridReminders.rearm(context.applicationContext)
     }
 }

@@ -1403,6 +1403,8 @@ fun SettingsScreen() {
     val settingsCtx = LocalContext.current.applicationContext
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Header("Settings", onBack = { Nav.pop() })
+        SectionTitle("My listening")
+        ListeningSection()
         SectionTitle("Appearance")
         ThemeSection()
         SectionTitle("Genre pictures")
@@ -1589,7 +1591,6 @@ fun PlayerScreen() {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { Nav.showPlayer = false }) { Icon(Icons.Filled.KeyboardArrowDown, "Minimise") }
                 Text("Now playing", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                BigModeButton { big = true }
                 if (ep.isLive) Spacer(Modifier.size(48.dp)) else Box {
                     var more by remember { mutableStateOf(false) }
                     val uri = LocalUriHandler.current
@@ -1601,6 +1602,7 @@ fun PlayerScreen() {
                     }
                 }
             }
+            BigModeButton { big = true }
             if (showRate) RatingDialog(ep) { showRate = false }
             Spacer(Modifier.weight(1f))
             // The Antioch station also shows its programme under the buttons, so its picture is a little smaller to leave room.
@@ -1702,7 +1704,7 @@ fun PlayerScreen() {
                     SchedulePill(ep)
                 }
                 if (antioch) AntiochBlock(count = 3, playable = false, modifier = Modifier.padding(bottom = 8.dp))
-                else GridBlock(ep.url)
+                else GridBlock(ep.url, ep.title)
             } else Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 Labelled(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite") { Store.toggleFavorite(ep) }
                 Labelled(Icons.Filled.PlaylistAdd, "Playlist") { picker = true }

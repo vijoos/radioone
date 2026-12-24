@@ -144,7 +144,10 @@ object AntiochFollow {
         )
 
     private fun cancelAlarm(key: String) {
-        val ctx = app ?: return
+        cancelAlarm(app ?: return, key)
+    }
+
+    fun cancelAlarm(ctx: Context, key: String) {
         try {
             (ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager)?.cancel(alarmPending(ctx, key, "", 0L))
         } catch (e: Exception) {
@@ -159,7 +162,7 @@ object AntiochFollow {
         setAlarm(ctx, key, at, e.text, e.startMs)
     }
 
-    private fun setAlarm(ctx: Context, key: String, at: Long, text: String, startMs: Long) {
+    fun setAlarm(ctx: Context, key: String, at: Long, text: String, startMs: Long) {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val op = alarmPending(ctx, key, text, startMs)
         try {
@@ -186,12 +189,15 @@ object AntiochFollow {
             ctx, REQ_BASE - 1, Intent(ctx, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val clock = AntiochCore.timeText(startMs, startMs - 60_000L)
+        // timetable reminders carry "station\nshow"; Antioch ones carry the programme line alone
+        val station = if (text.contains('\n')) text.substringBefore('\n') else ""
+        val body = if (station.isEmpty()) "$text · ${AntiochCore.timeText(startMs, startMs - 60_000L)} Indian time"
+        else text.substringAfter('\n') + " · " + java.text.SimpleDateFormat("h:mm a", java.util.Locale.ENGLISH).format(java.util.Date(startMs))
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_radio)
-            .setContentTitle("Starting soon on Antioch OTR")
-            .setContentText("$text · $clock Indian time")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$text · $clock Indian time"))
+            .setContentTitle("Starting soon on " + station.ifEmpty { "Antioch OTR" })
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

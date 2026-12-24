@@ -8,6 +8,11 @@ A native Android app for browsing and playing old time radio from radioechoes.co
 - Download episodes for offline listening
 - "Spin the Dial" plays something random
 
+## 4.9
+- Pumpkin FM schedules: Notify and Record on each programme, and the whole week.
+- My listening moved to Settings, latest first.
+- Big buttons now has a label.
+
 ## 4.8
 - Widget shows the cover or genre picture, and play returns to the last live station.
 - Big-button screen, cover-colour background on Now Playing, and "My listening" at the foot of Home.

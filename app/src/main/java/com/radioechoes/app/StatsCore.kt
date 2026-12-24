@@ -2,9 +2,9 @@ package com.radioechoes.app
 
 /** Sums for the "My listening" page. */
 object StatsCore {
-    fun top(seconds: Map<String, Long>, count: Int): List<Pair<String, Long>> =
-        seconds.entries.sortedWith(compareByDescending<Map.Entry<String, Long>> { it.value }.thenBy { it.key })
-            .take(count).map { it.key to it.value }
+    fun recent(seconds: Map<String, Long>, lastAt: (String) -> Long, count: Int): List<Pair<String, Long>> =
+        seconds.keys.sortedWith(compareByDescending<String> { lastAt(it) }.thenBy { it })
+            .take(count).map { it to seconds.getValue(it) }
 
     fun time(seconds: Long): String {
         val minutes = seconds / 60

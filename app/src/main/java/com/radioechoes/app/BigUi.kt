@@ -22,7 +22,6 @@ import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,7 +55,10 @@ fun coverTint(ep: Episode): Modifier {
 
 @Composable
 fun BigModeButton(onClick: () -> Unit) {
-    IconButton(onClick = onClick) { Icon(Icons.Filled.Fullscreen, "Big buttons") }
+    TextButton(onClick = onClick) {
+        Icon(Icons.Filled.Fullscreen, null)
+        Text("  Big buttons")
+    }
 }
 
 @Composable
