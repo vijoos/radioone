@@ -63,7 +63,7 @@ class RadioWidget : AppWidgetProvider() {
             val p = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
             if (!p.getBoolean("lastLive", false)) return null
             val id = p.getInt("lastId", 0)
-            return LiveStations.all.firstOrNull { it.id == id }
+            return LiveStations.all.firstOrNull { it.toEpisode().id == id }?.toEpisode()
                 ?: Episode(id, p.getString("lastName", "").orEmpty(), url = p.getString("lastUrl", "").orEmpty(), art = p.getString("lastArt", "").orEmpty())
         }
 
