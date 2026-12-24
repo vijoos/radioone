@@ -8,10 +8,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
-import android.graphics.drawable.BitmapDrawable
 import android.view.View
-import coil.imageLoader
-import coil.request.ImageRequest
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import android.widget.RemoteViews
 
 /** Home-screen widget: what is playing, cover and controls. Tapping the name opens the app. */
@@ -29,9 +28,11 @@ class RadioWidget : AppWidgetProvider() {
         } else {
             // the app was closed: connect, give the last episode a moment to load, then act
             val pending = goAsync()
+            // read this before connecting: connecting puts the last on-demand episode back
+            val station = if (action == "play") lastStation(app) else null
             Playback.connect(app)
             Handler(Looper.getMainLooper()).postDelayed({
-                act(app, action)
+                if (station != null && !Playback.isPlaying) Playback.playLive(station) else act(app, action)
                 pending.finish()
             }, 2500)
         }
@@ -51,24 +52,38 @@ class RadioWidget : AppWidgetProvider() {
     companion object {
         private const val PREFIX = "com.radioechoes.app.WIDGET_"
 
-        fun show(context: Context, title: String, sub: String, art: String, live: Boolean, playing: Boolean) {
+        /** Notes what is playing, so that play on the widget can return to a live station. */
+        fun remember(context: Context, ep: Episode) {
             context.getSharedPreferences("widget", Context.MODE_PRIVATE).edit()
-                .putString("title", title).putString("sub", sub).putString("art", art)
+                .putInt("lastId", ep.id).putString("lastName", ep.title).putString("lastUrl", ep.url)
+                .putString("lastArt", ep.art).putBoolean("lastLive", ep.isLive).apply()
+        }
+
+        private fun lastStation(context: Context): Episode? {
+            val p = context.getSharedPreferences("widget", Context.MODE_PRIVATE)
+            if (!p.getBoolean("lastLive", false)) return null
+            val id = p.getInt("lastId", 0)
+            return LiveStations.all.firstOrNull { it.id == id }
+                ?: Episode(id, p.getString("lastName", "").orEmpty(), url = p.getString("lastUrl", "").orEmpty(), art = p.getString("lastArt", "").orEmpty())
+        }
+
+        fun show(context: Context, title: String, sub: String, art: Pair<String, Int>, live: Boolean, playing: Boolean) {
+            context.getSharedPreferences("widget", Context.MODE_PRIVATE).edit()
+                .putString("title", title).putString("sub", sub).putString("art", art.first).putInt("genreArt", art.second)
                 .putBoolean("live", live).putBoolean("playing", playing).apply()
             draw(context)
         }
 
         private fun draw(context: Context) {
             val app = context.applicationContext
-            val art = app.getSharedPreferences("widget", Context.MODE_PRIVATE).getString("art", "").orEmpty()
+            val p = app.getSharedPreferences("widget", Context.MODE_PRIVATE)
+            val pic = p.getString("art", "").orEmpty() to p.getInt("genreArt", 0)
             push(app, null)
-            if (art.isBlank()) return
-            val request = ImageRequest.Builder(app).data(art).size(300).allowHardware(false)
-                .target(onSuccess = { d ->
-                    val now = app.getSharedPreferences("widget", Context.MODE_PRIVATE).getString("art", "")
-                    if (now == art) push(app, (d as? BitmapDrawable)?.bitmap)
-                }).build()
-            app.imageLoader.enqueue(request)
+            if (pic.second == 0) return
+            MainScope().launch {
+                val cover = Pictures.bitmap(app, pic)
+                if (p.getString("art", "").orEmpty() == pic.first && p.getInt("genreArt", 0) == pic.second) push(app, cover)
+            }
         }
 
         private fun push(context: Context, cover: android.graphics.Bitmap?) {

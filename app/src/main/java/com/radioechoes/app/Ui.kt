@@ -1556,6 +1556,11 @@ fun PlayerScreen() {
     var speedMenu by remember { mutableStateOf(false) }
     var sleepMenu by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf(false) }
+    var big by remember { mutableStateOf(false) }
+    if (big) {
+        BigScreen(ep) { big = false }
+        return
+    }
     val dur = Playback.durationMs.coerceAtLeast(1L)
     val fav = Store.favorites.any { it.id == ep.id }
     val dl = Store.downloads.firstOrNull { it.ep.id == ep.id }
@@ -1565,7 +1570,7 @@ fun PlayerScreen() {
 
     Surface(Modifier.fillMaxSize().pointerInput(Unit) {}, color = MaterialTheme.colorScheme.background) {
         // The content scrolls when it is taller than the screen; the flexible gaps still spread it out on tall screens (min height).
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().then(coverTint(ep))) {
         val minH = maxHeight
         Column(
             Modifier.fillMaxWidth().heightIn(min = minH).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -1584,6 +1589,7 @@ fun PlayerScreen() {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { Nav.showPlayer = false }) { Icon(Icons.Filled.KeyboardArrowDown, "Minimise") }
                 Text("Now playing", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                BigModeButton { big = true }
                 if (ep.isLive) Spacer(Modifier.size(48.dp)) else Box {
                     var more by remember { mutableStateOf(false) }
                     val uri = LocalUriHandler.current

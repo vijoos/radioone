@@ -102,8 +102,8 @@ object Playback {
         val ctx = appCtx ?: return
         val ep = current ?: return
         val onAir = ep.isLive && nowPlaying.isNotBlank()
-        val art = if (onAir) Art.coverFor(nowPlaying.substringBefore(" - ")) .ifBlank { ep.art } else ep.art
-        RadioWidget.show(ctx, if (onAir) nowPlaying else ep.title, if (onAir) ep.title else ep.series, art, ep.isLive, isPlaying)
+        if (isPlaying) RadioWidget.remember(ctx, ep)
+        RadioWidget.show(ctx, if (onAir) nowPlaying else ep.title, if (onAir) ep.title else ep.series, Pictures.of(ctx, ep, nowPlaying), ep.isLive, isPlaying)
     }
 
     private val listener = object : Player.Listener {
@@ -632,6 +632,13 @@ object Playback {
                     durationMs = if (d == C.TIME_UNSET || d < 0) 0L else d
                     tick++
                     if (isPlaying && tick % 10 == 0) saveProgress(c)
+                    val ep = current
+                    val app = appCtx
+                    if (isPlaying && ep != null && app != null && tick % 20 == 0) {
+                        val show = if (ep.isLive) ShowName.showOf(nowPlaying).ifBlank { ep.title } else ep.series.ifBlank { ep.title }
+                        ListenStats.add(app, show, 10)
+                        if (!ep.isLive && durationMs > 0 && positionMs >= durationMs * 95 / 100) ListenStats.finished(app, ep.id)
+                    }
                 }
                 if (sleepEndAt > 0) {
                     val remaining = sleepEndAt - System.currentTimeMillis()
