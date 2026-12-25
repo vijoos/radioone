@@ -1,6 +1,11 @@
 package com.radioechoes.app
 
 import android.content.Context
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
@@ -48,7 +53,10 @@ object ListenStats {
 fun ListeningSection() {
     val ctx = LocalContext.current
     val shows = ListenStats.shows(ctx)
+    var open by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        TextButton(onClick = { open = !open }) { Text(if (open) "Hide listening history" else "Show listening history") }
+        if (!open) return@Column
         Text("This month: " + StatsCore.time(shows.values.sum()) + ", episodes finished: " + ListenStats.done(ctx))
         if (shows.isEmpty()) Text("Nothing counted yet.")
         else StatsCore.recent(shows, { ListenStats.lastAt(ctx, it) }, 15).forEach { Text("${it.first}: ${StatsCore.time(it.second)}") }

@@ -1,12 +1,12 @@
 title,location,location2,country,genres,stream_url,image_url,status
 1640 A.M. America Games Shows OTR,Internet Only,,United States,Talk|Oldies,https://hemnos.cdnstream.com/1893_128,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 1640 A.M. America OTR Comedy,Internet Only,,Canada,Oldies Music,https://hemnos.cdnstream.com/1666_32,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-1940s Home Service OTR,Internet Only,,Internet Only,Old Time Radio,https://cast2.asurahosting.com/proxy/1940sradio/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
+Pumpkin 1940s Radio,Internet Only,,Internet Only,Old Time Radio,https://cast2.asurahosting.com/proxy/1940sradio/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 1940s Station,Internet Only,,United Kingdom,40s,https://uk3.internet-radio.com/proxy/1940sradio/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 ABN Antioch OTR,Internet Only,,United States,Radio Drama,https://s6.yesstreaming.net:18000/listen,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 AM 1580 Rumsey Retro Radio,Internet Only,,Canada,Old Time Radio,https://maggie.torontocast.com:9004/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Amazing Tales,Internet Only,,United States,Old Time Radio,https://riradtke.radioca.st/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-American Gold Old Time Radio,Internet Only,,United States,Old Time Radio,https://cast2.asurahosting.com/proxy/americangold/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
+Pumpkin American Gold,Internet Only,,United States,Old Time Radio,https://cast2.asurahosting.com/proxy/americangold/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 American Legend Old Time Radio,Internet Only,,United States,Old Time Radio,https://server10.reliastream.com/proxy/starcrea?mp=/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Antioch OTR,Internet Only,,United States,Nostalgia|Drama,https://s6.yesstreaming.net:18000/listen,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,duplicate
 Audio Drama Radio,Internet Only,,Belgium,Old Time Radio|English,https://stream1.fritske.be/stream2,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
@@ -51,15 +51,14 @@ Old Time Tales Channel,Internet Only,,United States,SciFi|Old Time Radio,http://
 Once More,Internet Only,,United States,Oldies Music|Talk,https://ice66.securenetsystems.net/ROM,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 OTR Now Radio Program,Internet Only,,United States,Radio Drama,https://playerservices.streamtheworld.com/api/livestream-redirect/WFATFM.mp3,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Patriot Old Time Radio,Internet Only,,United States,Oldies Music|Nostalgia,http://s2.voscast.com:9170,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Pumpkin American Gold,Internet Only,,United Kingdom,Variety|Old Time Radio,https://cast2.my-control-panel.com/proxy/americangold/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Pumpkin Crime Incorporated,Internet Only,,United States,Old Time Radio,https://cast2.my-control-panel.com/proxy/crimeinc/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Pumpkin FM Adventure and Westerns,Internet Only,,United Kingdom,Adventure|Western,https://cast2.my-control-panel.com/proxy/ventureradio/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Pumpkin FM British Comedy BritCom1,Internet Only,,United Kingdom,Comedy|Radio Drama,https://cast2.my-control-panel.com/proxy/britcom1/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Pumpkin FM British Comedy BritCom2,Internet Only,,United Kingdom,Comedy|Radio Drama,https://cast2.my-control-panel.com/proxy/britcom2/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Pumpkin FM British Comedy BritCom3,Internet Only,,United Kingdom,Comedy|Radio Drama,https://cast2.my-control-panel.com/proxy/britcom3/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Pumpkin FM British Comedy BritCom4,Internet Only,,United Kingdom,Comedy|Radio Drama,https://cast2.asurahosting.com/proxy/britcom4/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Pumpkin Radio England,Internet Only,,United Kingdom,Variety|Old Time Radio,https://cast2.my-control-panel.com/proxy/radioengland/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
-Pumpkin Strange,Internet Only,,United Kingdom,Oldies,https://cast2.my-control-panel.com/proxy/strangeradio/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
+Pumpkin Crime Inc,Internet Only,,United States,Old Time Radio,https://cast2.my-control-panel.com/proxy/crimeinc/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
+Pumpkin Venture Radio,Internet Only,,United Kingdom,Adventure|Western,https://cast2.my-control-panel.com/proxy/ventureradio/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
+Pumpkin BritCom 1,Internet Only,,United Kingdom,Comedy|Radio Drama,https://cast2.my-control-panel.com/proxy/britcom1/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
+Pumpkin BritCom 2,Internet Only,,United Kingdom,Comedy|Radio Drama,https://cast2.my-control-panel.com/proxy/britcom2/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
+Pumpkin BritCom 3,Internet Only,,United Kingdom,Comedy|Radio Drama,https://cast2.my-control-panel.com/proxy/britcom3/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
+Pumpkin BritCom 4,Internet Only,,United Kingdom,Comedy|Radio Drama,https://cast2.asurahosting.com/proxy/britcom4/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
+Pumpkin Radio Britannia,Internet Only,,United Kingdom,Variety|Old Time Radio,https://cast2.my-control-panel.com/proxy/radioengland/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
+Pumpkin Strange Radio,Internet Only,,United Kingdom,Oldies,https://cast2.my-control-panel.com/proxy/strangeradio/stream/;,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Relic Radio On The Air,Internet Only,,United States,Old Time Radio,http://s8.voscast.com:7372,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 ROK Classic Adventure Stories,London,,United Kingdom,Variety|Old Time Radio,https://streaming06.liveboxstream.uk/proxy/rokstar7/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 ROK Classic American Classic,London,,United Kingdom,Old Time Radio,https://streaming05.liveboxstream.uk/proxy/jondre01/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
@@ -96,3 +95,5 @@ WMFH 95.5 FM,Columbus MS,,United States,Talk|Variety|Radio Drama,http://chrishow
 WZQR Gold Big Band,Internet Only,,United States,Oldies,https://c3.radioboss.fm:18065/stream,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Yesterday USA Radio Blue,Internet Only,,United States,Nostalgia|Standards,https://broadcast.classicairwaves.com/listen/yusa_blue/live.mp3,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
 Yesterday USA Radio Red,Internet Only,,United States,Radio Drama,https://broadcast.classicairwaves.com/listen/classic_radio_network/live.mp3,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
+Pumpkin 1940s Radio LS,Internet Only,,United Kingdom,Oldies,https://cast2.asurahosting.com/proxy/malvernradiojrs/stream/,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working
+Pumpkin Radio Malvern International,Internet Only,,United Kingdom,Oldies,https://cast2.asurahosting.com/proxy/radiomalvernint/stream/,http://androidapps.world/1radio/oldtimeradio11052016/icon.png,working

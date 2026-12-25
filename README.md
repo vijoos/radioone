@@ -8,6 +8,11 @@ A native Android app for browsing and playing old time radio from radioechoes.co
 - Download episodes for offline listening
 - "Spin the Dial" plays something random
 
+## 4.10
+- Pumpkin channels named as on their website; two added, duplicate American Gold removed; three more schedules.
+- Recently played lists (Online Radio Box) for 25 stations; tap a title to search.
+- History (formerly My listening) opens only when tapped.
+
 ## 4.9
 - Pumpkin FM schedules: Notify and Record on each programme, and the whole week.
 - My listening moved to Settings, latest first.

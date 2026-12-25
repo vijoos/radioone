@@ -15,13 +15,16 @@ object GridCore {
             "ventureradio" -> "venture-radio-schedules"
             "americangold" -> "american-gold-schedule"
             "1940sradio" -> "1940s-hs-schedule"
+            "radioengland" -> "radio-britannia-schedule"
+            "radiomalvernint" -> "radio-malvern-int-schedule"
+            "malvernradiojrs" -> "1940s-radio-ls"
             else -> return null
         }
         return "https://pumpkinfm.com/$slug/"
     }
 
     fun clean(cell: String): String =
-        cell.replace("*", "").replace("NOW PLAYING", "").replace("\uD83D\uDCFB", "").trim().trim('"')
+        cell.replace("*", "").replace("NOW PLAYING", "").replace("\uD83D\uDCFB", "").trim().trim('"').let { if (it == "\u2014" || it == "-") "" else it }
 
     /** The programme on now and those after it, as start instants; repeats of a show are joined. */
     fun upcoming(rows: List<List<String>>, now: Long, count: Int): List<Slot> {

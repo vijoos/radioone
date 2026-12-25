@@ -1403,7 +1403,7 @@ fun SettingsScreen() {
     val settingsCtx = LocalContext.current.applicationContext
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Header("Settings", onBack = { Nav.pop() })
-        SectionTitle("My listening")
+        SectionTitle("History")
         ListeningSection()
         SectionTitle("Appearance")
         ThemeSection()
@@ -1704,7 +1704,8 @@ fun PlayerScreen() {
                     SchedulePill(ep)
                 }
                 if (antioch) AntiochBlock(count = 3, playable = false, modifier = Modifier.padding(bottom = 8.dp))
-                else GridBlock(ep.url, ep.title)
+                else if (GridCore.pageFor(ep.url) != null) GridBlock(ep.url, ep.title)
+                else RecentBlock(ep.title)
             } else Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 Labelled(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite") { Store.toggleFavorite(ep) }
                 Labelled(Icons.Filled.PlaylistAdd, "Playlist") { picker = true }
