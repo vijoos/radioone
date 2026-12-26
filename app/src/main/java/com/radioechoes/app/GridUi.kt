@@ -28,7 +28,7 @@ import org.jsoup.Jsoup
 
 private val gridCache = HashMap<String, Pair<Long, List<List<String>>>>()
 
-private suspend fun gridRows(page: String): List<List<String>> {
+internal suspend fun gridRows(page: String): List<List<String>> {
     gridCache[page]?.let { if (System.currentTimeMillis() - it.first < 12 * 3600_000L) return it.second }
     val rows = withContext(Dispatchers.IO) {
         try {

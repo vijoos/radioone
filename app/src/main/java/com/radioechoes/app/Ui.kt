@@ -378,6 +378,7 @@ sealed class Screen {
     object Settings : Screen()
     object AntiochGuide : Screen()
     object Wrw : Screen()
+    object Guide : Screen()
     data class Magnify(val queries: List<String>) : Screen()
     data class Genre(val name: String) : Screen()
     data class ArchiveItemPage(val identifier: String, val title: String) : Screen()
@@ -868,6 +869,7 @@ fun ScreenHost(s: Screen) {
         is Screen.Settings -> SettingsScreen()
         is Screen.AntiochGuide -> AntiochGuideScreen()
         is Screen.Wrw -> WrwScreen()
+        is Screen.Guide -> GuideScreen()
         is Screen.Magnify -> MagnifyScreen(s.queries)
         is Screen.AllSeries -> PageScreen("All series A–Z", Site.ALL_SERIES, seriesAreItems = true)
         is Screen.Recent -> PageScreen("Recent additions", Site.RECENT)
@@ -1705,6 +1707,7 @@ fun PlayerScreen() {
                 }
                 if (antioch) AntiochBlock(count = 3, playable = false, modifier = Modifier.padding(bottom = 8.dp))
                 else if (GridCore.pageFor(ep.url) != null) GridBlock(ep.url, ep.title)
+                else if (ep.title == TheaterCore.STATION) TheaterBlock()
                 else RecentBlock(ep.title)
             } else Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 Labelled(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite") { Store.toggleFavorite(ep) }
