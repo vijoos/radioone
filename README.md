@@ -1,3 +1,6 @@
+## 4.13
+Schedules page with time zone setting; search tabs for Archive, RadioEchoes and On air; recently played covers; Theater Channel schedule removed.
+
 ## 4.12
 13 more recently played lists; Theater Channel lineup; On now and When is it on screen.
 

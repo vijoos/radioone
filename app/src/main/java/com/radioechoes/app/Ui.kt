@@ -1188,32 +1188,26 @@ fun SearchScreen() {
     }
 }
 
-/** One search: the Internet Archive first; when it finds nothing or cannot be reached, RadioEchoes is searched instead. */
+/** One search, three places: the Internet Archive, RadioEchoes, and what is coming up on air. */
 @Composable
 fun SearchEverywhere(q: String) {
-    val archive by rememberLoad("search-ia:$q") { ArchiveSite.search(q, 1) }
-    when (val r = archive) {
-        is Load.Loading -> Center { Text("Searching…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        is Load.Ok -> {
-            if (r.v.items.isNotEmpty()) ArchiveResults(q)
-            else SiteFallback(q, "The Internet Archive has nothing for “$q”, so this is from RadioEchoes.")
+    var tab by rememberSaveable { mutableStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        TabRow(selectedTabIndex = tab) {
+            listOf("Episodes", "RadioEchoes", "On air").forEachIndexed { i, t ->
+                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) })
+            }
         }
-        is Load.Err -> SiteFallback(q, "The Internet Archive could not be reached, so this is from RadioEchoes.")
+        Box(Modifier.weight(1f)) {
+            when (tab) {
+                0 -> ArchiveResults(q)
+                1 -> SearchResults(q)
+                else -> AirList(q)
+            }
+        }
     }
 }
 
-@Composable
-private fun SiteFallback(q: String, note: String) {
-    Column(Modifier.fillMaxSize()) {
-        Text(
-            note,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Box(Modifier.weight(1f)) { SearchResults(q) }
-    }
-}
 
 // ---------------------------------------------------------------- library
 
@@ -1707,7 +1701,6 @@ fun PlayerScreen() {
                 }
                 if (antioch) AntiochBlock(count = 3, playable = false, modifier = Modifier.padding(bottom = 8.dp))
                 else if (GridCore.pageFor(ep.url) != null) GridBlock(ep.url, ep.title)
-                else if (ep.title == TheaterCore.STATION) TheaterBlock()
                 else RecentBlock(ep.title)
             } else Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 Labelled(if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite") { Store.toggleFavorite(ep) }

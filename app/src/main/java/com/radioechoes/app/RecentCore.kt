@@ -38,7 +38,6 @@ object RecentCore {
         "Vintage Broadcast" to "us/vintagebroadcast",
         "WHAX Spinning Old Time and Big Band" to "us/whax",
         "Yesterday USA Radio Blue" to "us/yesterdayusaradioblue",
-        "CJNU 107.9 FM" to "ca/cjnu",
         "Classic Old Time Radio" to "es/classicoldtime",
         "1940s Station" to "uk/1940sradiocom",
         "ROK Classic Crime Radio UK" to "uk/rokclassiccrimesuspensechannel",

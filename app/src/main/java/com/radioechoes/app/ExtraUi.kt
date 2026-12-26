@@ -78,13 +78,11 @@ fun HomeScreen() {
         item(key = "search") { HomeSearchBar() }
         item(key = "quick") { HomeQuickRow(app) }
         item(key = "rec") { HomeRecordings() }
-        item(key = "sotd") { HomeShowOfDay() }
         item(key = "otrcat") { HomeOtrcatRow() }
         item(key = "today") { HomeTodayRow() }
-        item(key = "guide") { TextButton(onClick = { Nav.push(Screen.OnNow) }) { Text("On now and When is it on?") } }
+        item(key = "guide") { TextButton(onClick = { Nav.push(Screen.OnNow) }) { Text("Schedules") } }
         item(key = "recent") { HomeRecentList() }
         item(key = "wrw") { HomeWrw() }
-        item(key = "antioch") { AntiochBlock(count = 4, playable = true, modifier = Modifier.padding(top = 8.dp)) }
     }
 }
 

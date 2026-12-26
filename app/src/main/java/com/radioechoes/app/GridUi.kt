@@ -43,6 +43,7 @@ internal suspend fun gridRows(page: String): List<List<String>> {
 /** A station's weekly timetable with Notify and Record on each programme; times in the phone's own zone. */
 @Composable
 fun GridBlock(stream: String, station: String) {
+    val zone = AirTime.zone(androidx.compose.ui.platform.LocalContext.current)
     val page = GridCore.pageFor(stream) ?: return
     val ctx = LocalContext.current.applicationContext
     var all by remember(page) { mutableStateOf(false) }
@@ -65,12 +66,12 @@ fun GridBlock(stream: String, station: String) {
             val weekEnd = System.currentTimeMillis() + 7 * 86_400_000L
             val shown = list.filter { it.start < weekEnd }.let { if (all) it else it.take(6) }
             shown.forEachIndexed { i, s ->
-                val d = SimpleDateFormat("EEEE d MMMM", Locale.ENGLISH).format(Date(s.start))
+                val d = SimpleDateFormat("EEEE d MMMM", Locale.ENGLISH).apply { timeZone = zone }.format(Date(s.start))
                 if (d != day) {
                     day = d
                     Text(d, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
                 }
-                val time = if (i == 0) "Now" else SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date(s.start))
+                val time = if (i == 0) "Now" else SimpleDateFormat("h:mm a", Locale.ENGLISH).apply { timeZone = zone }.format(Date(s.start))
                 val end = list.getOrNull(i + 1)?.start ?: (s.start + 3_600_000L)
                 val reminded = changed >= 0 && GridReminders.has(ctx, s.start, station, s.show)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

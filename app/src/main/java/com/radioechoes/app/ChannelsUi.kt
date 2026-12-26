@@ -310,7 +310,7 @@ private fun ChChip(res: Int, desc: String, tint: Color, label: String, modifier:
 fun GuideScreen() {
     val ctx = LocalContext.current.applicationContext
     val now = System.currentTimeMillis() / 1000
-    val tf = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
+    val tf = SimpleDateFormat("h:mm a", Locale.getDefault()).apply { timeZone = AirTime.zone(LocalContext.current) }
     Column(Modifier.fillMaxSize()) {
         Header("Programme guide", onBack = { Nav.pop() })
         LazyColumn(contentPadding = PaddingValues(16.dp)) {

@@ -272,35 +272,13 @@ private const val RECENT_MAX = 8
 fun HomeRecentList() {
     val list = Store.history.take(RECENT_MAX)
     if (list.isEmpty()) return
-    SectionTitle("Recently played", "See all") {
-        Nav.libraryTab = 3
-        Nav.tab(Screen.Library)
-    }
-    list.forEachIndexed { i, ep ->
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .stripe(i)
-                .clickable { Playback.play(list, i) }
-                .padding(horizontal = 16.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            EpisodeArt(ep, Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(ep.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val sub = ep.subtitle()
-                if (sub.isNotBlank()) {
-                    Text(
-                        sub,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+    val more = { Nav.libraryTab = 3; Nav.tab(Screen.Library) }
+    SectionTitle("Recently played", "See all") { more() }
+    CoverRow {
+        list.take(5).forEachIndexed { i, ep ->
+            item { CoverTile(ep.title, { Playback.play(list, i) }) { m -> EpisodeArt(ep, m.clip(RoundedCornerShape(10.dp))) } }
         }
+        item { CoverTile("More", { more() }) { m -> Box(m, contentAlignment = Alignment.Center) { Text("More \u2192") } } }
     }
 }
 
