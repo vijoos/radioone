@@ -1689,7 +1689,7 @@ fun PlayerScreen() {
                 if (ep.isLive) Box {
                     Labelled(Icons.Filled.Bedtime, "Sleep timer") { sleepMenu = true }
                     SleepMenu(sleepMenu) { sleepMenu = false }
-                } else Labelled(Icons.Filled.Replay, "Restart") { Playback.seekTo(0) }
+                } else Labelled(Icons.Filled.Replay, "Restart") { Playback.restart() }
                 if (ep.isLive) {
                     val starred = Store.isFavStation(ep.url)
                     Labelled(if (starred) Icons.Filled.Star else Icons.Filled.StarBorder, "Favourite") { Store.toggleFavStation(ep.url) }

@@ -115,6 +115,8 @@ object Playback {
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             applyItem(mediaItem)
+            // When Radio Was opens with two minutes of adverts: skip them unless resuming.
+            controller?.let { if (startOf(current) > 0 && it.currentPosition < 1_000) it.seekTo(startOf(current)) }
             widget()
             controller?.let { refreshQueue(it) }
             controller?.let { c2 -> if (channelMode && c2.mediaItemCount - c2.currentMediaItemIndex < 6) onChannelNeedsMore?.invoke() }
@@ -529,6 +531,10 @@ object Playback {
         }
     }
 
+    private fun startOf(ep: Episode?): Long = if (ep != null && WrwCore.isWrw(ep.url)) 120_000L else 0L
+
+    fun restart() { seekTo(startOf(current)) }
+
     fun seekTo(ms: Long) { controller?.seekTo(ms.coerceAtLeast(0)) }
 
     fun skip(deltaMs: Long) {
@@ -540,7 +546,7 @@ object Playback {
 
     fun previous() {
         val c = controller ?: return
-        if (c.currentPosition > 5_000 || !c.hasPreviousMediaItem()) c.seekTo(0) else c.seekToPreviousMediaItem()
+        if (c.currentPosition > 5_000 || !c.hasPreviousMediaItem()) c.seekTo(startOf(current)) else c.seekToPreviousMediaItem()
     }
 
     fun changeSpeed(s: Float) { controller?.setPlaybackParameters(PlaybackParameters(s)) }

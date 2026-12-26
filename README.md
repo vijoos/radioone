@@ -1,3 +1,6 @@
+## 4.11
+Recently played for 38 stations; web buttons for Mushroom Escape, CJNU, Relic Radio and M4D; add your own playlist link; When Radio Was skips its opening adverts.
+
 # RadioEchoes (personal Android app)
 
 A native Android app for browsing and playing old time radio from radioechoes.com.

@@ -30,7 +30,34 @@ object RecentCore {
         "Crime Time Radio USA" to "us/crimetimeusa",
         "Audio Noir" to "us/audionoir",
         "Amazing Tales" to "us/amazingtales",
+        "AM 1580 Rumsey Retro Radio" to "ca/rumseyretro",
+        "Rumsey Retro" to "ca/rumseyretro",
+        "KCEA 89.1 FM" to "us/kcea",
+        "WZQR Gold Big Band" to "us/wzqrbigbands",
+        "The UK 1940s" to "uk/theuk1940s",
+        "Old Time Crimetime" to "us/crimetime",
+        "OTR Now Radio Program" to "us/otrnowradioprogram",
+        "Old Time Tales Channel" to "us/amamericasotrcomedychannel",
+        "ROK Classic American Classic" to "uk/rokclassicamericanclassics",
+        "ROK Classic Classical" to "uk/rokclassical",
+        "ROK Classic Old Time Gold Radio Channel" to "uk/rokclassicoldtimegoldchannel",
+        "Saturn X Radio Radio Network" to "uk/rokclassicsaturnx",
+        "Vintage Rokit 1940s" to "uk/rokclassic1940s",
     )
+
+    private val pasted = Regex("^(?:https?://)?(?:www\\.)?onlineradiobox\\.com/([a-z]{2}/[A-Za-z0-9_-]+)(?:[/?#].*)?$")
+
+    /** A pasted Online Radio Box link as its playlist page, or null if it is not a station link. */
+    fun fromLink(text: String): String? = pasted.find(text.trim())?.let { "https://onlineradiobox.com/${it.groupValues[1]}/playlist/" }
+
+    /** Stations whose list or timetable is on a site the app cannot read: button label and address. */
+    fun webFor(station: String): Pair<String, String>? = when (station) {
+        "Mushroom Escape" -> "Open schedule" to "http://mushroomfm.com/escape"
+        "CJNU 107.9 FM" -> "Open schedule" to "https://www.cjnu.ca/?p=5171"
+        "Relic Radio On The Air" -> "Open recently played" to "https://liveradious.com/58194-relic-radio.html"
+        "The 30s and 40s M4D Radio" -> "Open recently played" to "https://radiostay.com/station/90083"
+        else -> null
+    }
 
     fun pageFor(station: String): String? = pages[station]?.let { "https://onlineradiobox.com/$it/playlist/" }
 
